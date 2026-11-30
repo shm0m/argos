@@ -152,4 +152,4 @@ MIT, voir [LICENSE](LICENSE).
 
 ---
 
-Shaïma Derouich · [GitHub](https://github.com/shm0m) · [LinkedIn](https://www.linkedin.com/in/shaima-d)
+Shaïma · [GitHub](https://github.com/shm0m) · [LinkedIn](https://www.linkedin.com/in/shaima-d)
