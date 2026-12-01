@@ -11,8 +11,9 @@ models/
 .cache/
 hf_cache/
 
-# Experiment outputs
-results/
+# Experiment outputs (JSON artefacts cited by the docs are versioned)
+results/*
+!results/*.json
 outputs/
 *.log
 
@@ -22,3 +23,13 @@ data/*
 
 wandb/
 .ipynb_checkpoints/
+
+# LaTeX build artifacts
+*.aux
+*.out
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+*.bbl
+*.blg
+*.toc
