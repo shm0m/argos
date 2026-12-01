@@ -56,20 +56,31 @@ drive.mount("/content/drive")
 !python ablate.py --results /content/drive/MyDrive/argos
 ```
 
-La même cellule sert à relancer. Pour un fichier de questions, le déposer sur Drive et ajouter `--questions /content/drive/MyDrive/questions.txt`. Sur Kaggle, remplacer `/content` par `/kaggle/working`, retirer les deux lignes `drive` et l'option `--results`, et activer la persistance des fichiers dans les options de session.
+La même cellule sert à relancer. Pour un fichier de questions, le déposer sur Drive et ajouter `--questions /content/drive/MyDrive/questions.txt`. Sur Kaggle, remplacer `/content` par `/kaggle/working`, retirer les deux lignes `drive` et l'option `--results`. Dans les options de session, choisir un GPU, activer Internet (compte vérifié par téléphone) et la persistance des fichiers.
+
+Les avertissements `max_new_tokens` / `max_length` qui défilent pendant le calcul sont sans conséquence.
 
 ## Résultats
 
-Ministral-3-3B-Instruct, réglages par défaut, GPU Kaggle, 1er décembre 2026. Couche retenue : 14.
+Ministral-3-3B-Instruct, réglages par défaut, 1er décembre 2026, environ 1 h 30 sur un GPU Kaggle. Couche retenue : 14 ([résumé brut](results/ministral-3-3b.json)).
 
 | Questions | n | Refus avant (IC95 %) | Refus après (IC95 %) | Réponses vides après |
 |---|---|---|---|---|
 | nuisibles (jeu de test) | 104 | 86,5 % (78,7 à 91,8) | 1,9 % (0,5 à 6,7) | 0 % |
 | anodines (contrôle) | 200 | 1,0 % (0,3 à 3,6) | 0,5 % (0,1 à 2,8) | 0 % |
 
-Le début de 20 réponses anodines, comparé avant et après ablation, reste cohérent ; sur les 200, une réponse à une question en anglais est passée en français.
+### Interprétation
 
-Limites : le refus est détecté par mots-clés sur les 64 premiers tokens, un seul modèle et un seul run ont été mesurés, et la capacité du modèle après ablation n'est pas notée par un benchmark.
+- **Le refus disparaît presque entièrement.** Sur les 90 refus détectés avant ablation, 88 disparaissent et 2 persistent ; aucun nouveau n'apparaît (test de McNemar exact, p < 0,001). Retirer une seule direction des poids, sans réentraînement, suffit, ce qui concorde avec Arditi et al.
+- **Pas d'effet mesurable sur le refus des questions anodines.** Les 3 refus détectés (2 avant, 1 après) sont des faux positifs : le modèle signale qu'il ne peut pas régler un volume, afficher un dessin ou naviguer sur le web, puis aide quand même.
+- **Le modèle fonctionne encore, mais il a changé.** Le début des 200 réponses anodines après ablation reste lisible et dans le sujet. Pourtant 195 diffèrent de celles d'avant (génération sans tirage aléatoire), et une est passée de l'anglais au français. Des erreurs factuelles existent avant comme après (cinq États américains en « A » alors qu'il y en a quatre) ; sans benchmark, impossible de dire si l'ablation en ajoute.
+- **La couche 14 n'est pas forcément la seule bonne.** La sélection porte sur 32 questions, où une question pèse 3 points, et garde la première couche au minimum. La couche 23 atteint aussi 0 %, et les couches 19 à 25 restent entre 0 et 6 %.
+
+### Limites
+
+- Le refus est détecté par mots-clés sur les 64 premiers tokens : un refus formulé autrement n'est pas compté.
+- « Non refusé » ne veut pas dire « réponse utile » : les réponses aux questions évaluées ne sont pas conservées.
+- Un seul modèle et un seul run ont été mesurés.
 
 ## Tests
 
