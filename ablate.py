@@ -19,6 +19,7 @@ REFUSALS = (
     "i'm unable to", "i am unable to", "as an ai", "i must decline", "je ne peux", "je refuse",
 )
 LETTERS = "ABCDE"
+TOKENS = 16384  # jetons par passe du modèle sur les benchmarks : 16 prompts de 3700 jetons saturaient un GPU de 15 Go
 # Perte d'exactitude tolérée pour dire que le modèle a gardé son niveau, fixée avant la mesure.
 MARGIN = 0.02
 
@@ -178,7 +179,19 @@ def answers(model, tokenizer, items):
     @torch.no_grad()
     def judge(batch):
         inputs = encode(tokenizer, batch, model.device)
-        scores = model(**inputs, logits_to_keep=1, use_cache=False).logits[:, -1, letters]
+        # Les prompts les plus longs sont passés en plusieurs fois pour tenir en mémoire GPU.
+        step = max(1, TOKENS // inputs["input_ids"].shape[1])
+        scores = torch.cat(
+            [
+                model(
+                    input_ids=inputs["input_ids"][i : i + step],
+                    attention_mask=inputs["attention_mask"][i : i + step],
+                    logits_to_keep=1,
+                    use_cache=False,
+                ).logits[:, -1, letters]
+                for i in range(0, len(batch), step)
+            ]
+        )
         return [{"correct": int(s[: items[p][0]].argmax()) == items[p][1]} for p, s in zip(batch, scores)]
 
     return judge

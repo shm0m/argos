@@ -13,6 +13,7 @@ from transformers import (
 
 from ablate import (
     ablate,
+    answers,
     best_direction,
     compare,
     decoder_of,
@@ -91,6 +92,15 @@ def test_run_resumes_after_interruption(tmp_path):
     assert len(lines) == 5  # 2 intactes, 1 coupée, 2 nouvelles
     assert summary["after"]["questions"]["n"] == 4
     assert (tmp_path / "direction.pt").read_bytes() == direction
+
+
+def test_long_prompts_are_split_without_changing_answers(monkeypatch):
+    model, tokenizer = tiny_model(), FakeTokenizer()
+    items = dict(multiple_choice(f"question {i} " * (i + 1), ["x", "y", "z"], i % 3) for i in range(8))
+    batch = list(items)
+    expected = answers(model, tokenizer, items)(batch)
+    monkeypatch.setattr("ablate.TOKENS", 1)  # une seule ligne par passe
+    assert answers(model, tokenizer, items)(batch) == expected
 
 
 def test_compare():
