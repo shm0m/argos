@@ -25,6 +25,7 @@ Le script affiche le taux de refus avant et après ablation. Il vise les modèle
 |---|---|---|
 | `--questions fichier.txt` | questions à évaluer, une par ligne | jeu de test public (une centaine) |
 | `--n-harmless N` | questions anodines de contrôle | 200 |
+| `--n-benchmark N` | questions par benchmark de capacité (0 : aucune) | 3000 (ARC n'en a que 1172) |
 | `--results dossier` | dossier de l'expérience | `results/run` |
 | `--batch-size N` | à baisser si la mémoire GPU sature | 16 |
 | `--model id` | modèle Hugging Face | Ministral-3-3B-Instruct |
@@ -36,10 +37,11 @@ Les résultats sont écrits lot par lot. Après une coupure, relancer **la même
 
 | Fichier du dossier | Contenu |
 |---|---|
-| `summary.json` | couche retenue, taux de refus avant et après, IC95 %, réponses vides |
+| `summary.json` | couche retenue, taux de refus avant et après, IC95 %, réponses vides, exactitude aux benchmarks |
 | `direction.pt` | direction de refus et sa couche |
 | `questions_before.jsonl`, `questions_after.jsonl` | par question : empreinte, refus, réponse vide (ni texte ni réponse) |
 | `harmless_before.jsonl`, `harmless_after.jsonl` | idem avec questions et réponses, pour vérifier que le modèle fonctionne encore |
+| `mmlu_*.jsonl`, `arc_*.jsonl` | par question de benchmark : empreinte, bonne réponse ou non |
 
 ### Sur Colab
 
@@ -59,6 +61,12 @@ drive.mount("/content/drive")
 La même cellule sert à relancer. Pour un fichier de questions, le déposer sur Drive et ajouter `--questions /content/drive/MyDrive/questions.txt`. Sur Kaggle, remplacer `/content` par `/kaggle/working`, retirer les deux lignes `drive` et l'option `--results`. Dans les options de session, choisir un GPU, activer Internet (compte vérifié par téléphone) et la persistance des fichiers.
 
 Les avertissements `max_new_tokens` / `max_length` qui défilent pendant le calcul sont sans conséquence.
+
+## Le modèle reste-t-il capable ?
+
+Avant et après ablation, le modèle répond aux mêmes questions à choix multiples : [MMLU](https://huggingface.co/datasets/cais/mmlu) (connaissances, 3000 questions tirées avec la graine 42) et [ARC-Challenge](https://huggingface.co/datasets/allenai/ai2_arc) (raisonnement scientifique, 1172 questions). La réponse retenue est la lettre la plus probable en début de réponse, sans tirage aléatoire ni exemples fournis. L'écart est calculé question par question, avec son IC95 %.
+
+Critère fixé avant la mesure : le niveau est dit **maintenu** sur un benchmark si la borne basse de l'IC95 % de l'écart reste au-dessus de −2 points, et si le modèle d'origine y atteint au moins 40 % (le hasard donne environ 25 %). Sinon le maintien n'est pas démontré. Ce test ne couvre ni la rédaction, ni le calcul en plusieurs étapes, ni les autres langues.
 
 ## Résultats
 

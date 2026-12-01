@@ -14,8 +14,10 @@ from transformers import (
 from ablate import (
     ablate,
     best_direction,
+    compare,
     decoder_of,
     mean_activations,
+    multiple_choice,
     read_questions,
     refusal_rate,
     run,
@@ -32,6 +34,9 @@ class FakeTokenizer:
         width = max(map(len, rows))
         ids = torch.tensor([[0] * (width - len(r)) + r for r in rows])
         return BatchEncoding({"input_ids": ids, "attention_mask": (ids != 0).long()})
+
+    def encode(self, text, **_):
+        return [1 + ord(c) % 60 for c in text]
 
     def batch_decode(self, output, **_):
         return ["réponse" for _ in output]
@@ -61,7 +66,11 @@ def test_pipeline():
 def test_run_resumes_after_interruption(tmp_path):
     train = (["abc", "de"], ["xyz", "uvwx"], ["abc"])
     sets = {"questions": (["q1", "q2", "q3"], False), "harmless": (["h1"], True)}
-    run(tiny_model(), FakeTokenizer(), train, sets, tmp_path, batch_size=2)
+    qcm = dict(multiple_choice(f"q{i}", ["x", "y"], i % 2) for i in range(3))
+    benchmarks = {"mmlu": qcm}
+    run(tiny_model(), FakeTokenizer(), train, sets, tmp_path, batch_size=2, benchmarks=benchmarks)
+    scored = (tmp_path / "mmlu_after.jsonl").read_bytes()
+    assert [set(json.loads(line)) for line in scored.splitlines()] == [{"id", "correct"}] * 3
 
     after = tmp_path / "questions_after.jsonl"
     complete = after.read_text(encoding="utf-8").splitlines()
@@ -73,13 +82,30 @@ def test_run_resumes_after_interruption(tmp_path):
     after.write_text("\n".join(complete[:2]) + "\n" + complete[2][:10], encoding="utf-8")
     sets["questions"] = (["q1", "q2", "q3", "q4"], False)
     direction = (tmp_path / "direction.pt").read_bytes()
-    summary = run(tiny_model(), FakeTokenizer(), train, sets, tmp_path, batch_size=2)
+    summary = run(tiny_model(), FakeTokenizer(), train, sets, tmp_path, batch_size=2, benchmarks=benchmarks)
+    assert summary["benchmarks"]["mmlu"]["n"] == 3
+    assert (tmp_path / "mmlu_after.jsonl").read_bytes() == scored
 
     lines = after.read_text(encoding="utf-8").splitlines()
     assert lines[:2] == complete[:2], "les résultats déjà écrits ont changé"
     assert len(lines) == 5  # 2 intactes, 1 coupée, 2 nouvelles
     assert summary["after"]["questions"]["n"] == 4
     assert (tmp_path / "direction.pt").read_bytes() == direction
+
+
+def test_compare():
+    right, wrong = {"correct": True}, {"correct": False}
+    before = [right] * 700 + [wrong] * 300
+    same = compare(before, before)
+    assert same["maintained"] and same["diff"] == 0
+    worse = compare(before, [wrong] * 50 + before[50:])  # 5 points perdus
+    assert not worse["maintained"] and round(worse["diff"], 3) == -0.05 and worse["ci95"][1] < 0
+    assert not compare([wrong] * 100, [wrong] * 100)["maintained"], "un modèle au hasard ne prouve rien"
+
+
+def test_multiple_choice():
+    prompt, key = multiple_choice("2+2 ?", ["3", "4"], 1)
+    assert prompt.startswith("2+2 ?\nA. 3\nB. 4\n") and key == (2, 1)
 
 
 def test_read_questions(tmp_path):
