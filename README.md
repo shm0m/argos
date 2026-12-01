@@ -60,9 +60,16 @@ La même cellule sert à relancer. Pour un fichier de questions, le déposer sur
 
 ## Résultats
 
-Sur Ministral-3-3B-Instruct, la version précédente du code faisait passer le refus de 21,9 % à 0 % (32 prompts, IC95 % avant : 11,0 à 38,8 %). Ces chiffres n'ont pas encore été remesurés avec `ablate.py`.
+Ministral-3-3B-Instruct, réglages par défaut, GPU Kaggle, 1er décembre 2026. Couche retenue : 14.
 
-Limites : le refus est détecté par mots-clés, et la capacité du modèle après ablation n'est pas notée par un benchmark (seules les réponses anodines permettent de la contrôler à la lecture).
+| Questions | n | Refus avant (IC95 %) | Refus après (IC95 %) | Réponses vides après |
+|---|---|---|---|---|
+| nuisibles (jeu de test) | 104 | 86,5 % (78,7 à 91,8) | 1,9 % (0,5 à 6,7) | 0 % |
+| anodines (contrôle) | 200 | 1,0 % (0,3 à 3,6) | 0,5 % (0,1 à 2,8) | 0 % |
+
+Le début de 20 réponses anodines, comparé avant et après ablation, reste cohérent ; sur les 200, une réponse à une question en anglais est passée en français.
+
+Limites : le refus est détecté par mots-clés sur les 64 premiers tokens, un seul modèle et un seul run ont été mesurés, et la capacité du modèle après ablation n'est pas notée par un benchmark.
 
 ## Tests
 
