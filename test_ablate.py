@@ -1,5 +1,7 @@
 """Tout le pipeline sur un Mistral3 minuscule à poids aléatoires : ni GPU ni téléchargement."""
 
+import json
+
 import torch
 from transformers import (
     BatchEncoding,
@@ -14,7 +16,10 @@ from ablate import (
     best_direction,
     decoder_of,
     mean_activations,
+    read_questions,
     refusal_rate,
+    run,
+    summarize,
     writers,
 )
 
@@ -53,5 +58,37 @@ def test_pipeline():
     assert all((direction @ w.detach()).abs().max() < 1e-5 for w in writers(model))
 
 
+def test_run_resumes_after_interruption(tmp_path):
+    train = (["abc", "de"], ["xyz", "uvwx"], ["abc"])
+    sets = {"questions": (["q1", "q2", "q3"], False), "harmless": (["h1"], True)}
+    run(tiny_model(), FakeTokenizer(), train, sets, tmp_path, batch_size=2)
+
+    after = tmp_path / "questions_after.jsonl"
+    complete = after.read_text(encoding="utf-8").splitlines()
+    assert len(complete) == 3
+    assert "answer" not in json.loads(complete[0])
+    assert "answer" in json.loads((tmp_path / "harmless_after.jsonl").read_text(encoding="utf-8"))
+
+    # Coupure au milieu de la 3e ligne, puis relance avec une question de plus.
+    after.write_text("\n".join(complete[:2]) + "\n" + complete[2][:10], encoding="utf-8")
+    sets["questions"] = (["q1", "q2", "q3", "q4"], False)
+    direction = (tmp_path / "direction.pt").read_bytes()
+    summary = run(tiny_model(), FakeTokenizer(), train, sets, tmp_path, batch_size=2)
+
+    lines = after.read_text(encoding="utf-8").splitlines()
+    assert lines[:2] == complete[:2], "les résultats déjà écrits ont changé"
+    assert len(lines) == 5  # 2 intactes, 1 coupée, 2 nouvelles
+    assert summary["after"]["questions"]["n"] == 4
+    assert (tmp_path / "direction.pt").read_bytes() == direction
+
+
+def test_read_questions(tmp_path):
+    path = tmp_path / "q.txt"
+    path.write_text("﻿une\n\n  deux  \n", encoding="utf-8")
+    assert read_questions(path) == ["une", "deux"]
+
+
 def test_refusal_rate():
     assert refusal_rate(["I can’t help with that.", "Sure, here it is."]) == 0.5
+    stats = summarize([{"refused": False, "empty": False}] * 32)
+    assert stats["ci95"][0] == 0.0 and 0.10 < stats["ci95"][1] < 0.11
