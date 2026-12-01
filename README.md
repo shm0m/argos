@@ -48,13 +48,15 @@ Activer un GPU, puis exécuter dans une cellule. Les résultats vont sur Google 
 ```python
 from google.colab import drive
 drive.mount("/content/drive")
-!git clone https://github.com/shm0m/argos.git
+%cd /content
+![ -d argos ] || git clone https://github.com/shm0m/argos.git
 %cd argos
+!git pull
 !pip install -r requirements.txt
 !python ablate.py --results /content/drive/MyDrive/argos
 ```
 
-Pour un fichier de questions, le déposer sur Drive et ajouter `--questions /content/drive/MyDrive/questions.txt`. Sur Kaggle, retirer les deux lignes `drive` et l'option `--results`, et activer la persistance des fichiers dans les options de session.
+La même cellule sert à relancer. Pour un fichier de questions, le déposer sur Drive et ajouter `--questions /content/drive/MyDrive/questions.txt`. Sur Kaggle, remplacer `/content` par `/kaggle/working`, retirer les deux lignes `drive` et l'option `--results`, et activer la persistance des fichiers dans les options de session.
 
 ## Résultats
 
