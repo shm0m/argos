@@ -25,6 +25,7 @@ from ablate import (
     summarize,
     writers,
 )
+from signature import signature
 
 
 class FakeTokenizer:
@@ -144,6 +145,18 @@ def test_out_of_memory_halves_the_pass():
     flaky = Flaky()
     assert answers(flaky, tokenizer, items)(batch) == expected
     assert flaky.rows[:3] == [8, 4, 2], "la passe doit être divisée par deux à chaque saturation"
+
+
+def test_signature():
+    model = tiny_model()
+    direction = torch.nn.functional.normalize(torch.randn(32), dim=0)
+    before = [w.detach().clone() for w in writers(model)]
+    original, half, full = (signature(model, direction, alpha) for alpha in (0.0, 0.5, 1.0))
+
+    assert all(torch.equal(a, b) for a, b in zip(before, writers(model))), "la simulation ne doit rien modifier"
+    energy = [row["energy"] * row["mean_energy"] for row in (original, half, full)]
+    assert abs(energy[1] / energy[0] - 0.25) < 1e-4, "l'énergie le long de d doit suivre (1 - alpha)²"
+    assert original["T"] > 1e-3 and full["T"] < 1e-8 and full["cos"] > 0.999
 
 
 def test_compare():

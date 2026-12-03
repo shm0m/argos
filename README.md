@@ -97,6 +97,14 @@ Ministral-3-3B-Instruct, réglages par défaut, 3 décembre 2026, environ 3 h 15
 - « Non refusé » ne veut pas dire « réponse utile » : les réponses aux questions évaluées ne sont pas conservées.
 - Un seul modèle a été mesuré, et les benchmarks une seule fois.
 
+## Signature dans les poids
+
+```bash
+python signature.py
+```
+
+Le script simule l'ablation à plusieurs forces α (direction de la couche 14, modèle non modifié) et mesure ce qu'elle laisse dans les poids qui écrivent dans le residual stream. Avec `G = Σ W Wᵀ`, il affiche le rapport `T` des deux plus petites valeurs propres, l'énergie le long de la direction (attendue en `(1 − α)²`) et le cosinus entre cette direction et celle que `G` seule désigne. Résultats dans `results/signature.json`.
+
 ## Tests
 
 ```bash
