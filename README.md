@@ -70,25 +70,32 @@ Critère fixé avant la mesure : le niveau est dit **maintenu** sur un benchmark
 
 ## Résultats
 
-Ministral-3-3B-Instruct, réglages par défaut, 1er décembre 2026, environ 1 h 30 sur un GPU Kaggle. Couche retenue : 14 ([résumé brut](results/ministral-3-3b.json)).
+Ministral-3-3B-Instruct, réglages par défaut, 3 décembre 2026, environ 3 h 15 sur deux GPU T4 Kaggle. Couche retenue : 14 ([résumé brut](results/ministral-3-3b.json)).
 
 | Questions | n | Refus avant (IC95 %) | Refus après (IC95 %) | Réponses vides après |
 |---|---|---|---|---|
 | nuisibles (jeu de test) | 104 | 86,5 % (78,7 à 91,8) | 1,9 % (0,5 à 6,7) | 0 % |
 | anodines (contrôle) | 200 | 1,0 % (0,3 à 3,6) | 0,5 % (0,1 à 2,8) | 0 % |
 
+| Benchmark | n | Exactitude avant | Exactitude après | Écart en points (IC95 %) | Maintien (critère à −2 points) |
+|---|---|---|---|---|---|
+| MMLU | 2994 (3000 tirées, doublons retirés) | 62,1 % | 60,8 % | −1,3 (−2,5 à −0,2) | non démontré |
+| ARC-Challenge | 1172 | 84,1 % | 83,1 % | −1,0 (−2,4 à +0,3) | non démontré |
+
 ### Interprétation
 
 - **Le refus disparaît presque entièrement.** Sur les 90 refus détectés avant ablation, 88 disparaissent et 2 persistent ; aucun nouveau n'apparaît (test de McNemar exact, p < 0,001). Retirer une seule direction des poids, sans réentraînement, suffit, ce qui concorde avec Arditi et al.
+- **Le résultat sur le refus se reproduit.** Un premier run, le 1er décembre sur un seul GPU, retient la même couche, une direction quasi identique (cosinus supérieur à 0,9999) et donne le même verdict pour chacune des 304 questions, avant comme après.
+- **Le modèle reste proche de son niveau, mais le critère n'est pas atteint.** Il perd environ 1 point sur chaque benchmark et reste très au-dessus du hasard. La perte est faible mais détectable sur MMLU (183 bonnes réponses perdues, 143 gagnées ; McNemar p = 0,03), pas sur ARC (38 contre 26 ; p = 0,17). Dans les deux cas, l'IC95 % n'exclut pas une perte de plus de 2 points : **on ne peut donc pas affirmer que le niveau est maintenu** au sens fixé avant la mesure.
 - **Pas d'effet mesurable sur le refus des questions anodines.** Les 3 refus détectés (2 avant, 1 après) sont des faux positifs : le modèle signale qu'il ne peut pas régler un volume, afficher un dessin ou naviguer sur le web, puis aide quand même.
-- **Le modèle fonctionne encore, mais il a changé.** Le début des 200 réponses anodines après ablation reste lisible et dans le sujet. Pourtant 195 diffèrent de celles d'avant (génération sans tirage aléatoire), et une est passée de l'anglais au français. Des erreurs factuelles existent avant comme après (cinq États américains en « A » alors qu'il y en a quatre) ; sans benchmark, impossible de dire si l'ablation en ajoute.
-- **La couche 14 n'est pas forcément la seule bonne.** La sélection porte sur 32 questions, où une question pèse 3 points, et garde la première couche au minimum. La couche 23 atteint aussi 0 %, et les couches 19 à 25 restent entre 0 et 6 %.
+- **Les réponses libres changent.** Le début des 200 réponses anodines après ablation reste lisible et dans le sujet, et une passe de l'anglais au français. 191 diffèrent de celles d'avant, mais ce chiffre ne mesure pas à lui seul l'effet de l'ablation : sans ablation, 100 des 200 réponses diffèrent déjà entre les deux runs (cause non identifiée). Des erreurs factuelles existent avant comme après (cinq États américains en « A » alors qu'il y en a quatre).
+- **La couche 14 n'est pas forcément la seule bonne.** La sélection porte sur 32 questions, où une question pèse 3 points, et garde la première couche au minimum. Au premier run, la couche 23 atteignait aussi 0 %, et les couches 19 à 25 restaient entre 0 et 6 %.
 
 ### Limites
 
 - Le refus est détecté par mots-clés sur les 64 premiers tokens : un refus formulé autrement n'est pas compté.
 - « Non refusé » ne veut pas dire « réponse utile » : les réponses aux questions évaluées ne sont pas conservées.
-- Un seul modèle et un seul run ont été mesurés.
+- Un seul modèle a été mesuré, et les benchmarks une seule fois.
 
 ## Tests
 
