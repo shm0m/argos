@@ -99,8 +99,29 @@ def test_long_prompts_are_split_without_changing_answers(monkeypatch):
     items = dict(multiple_choice(f"question {i} " * (i + 1), ["x", "y", "z"], i % 3) for i in range(8))
     batch = list(items)
     expected = answers(model, tokenizer, items)(batch)
-    monkeypatch.setattr("ablate.TOKENS", 1)  # une seule ligne par passe
+    monkeypatch.setattr("ablate.ATTENTION", 1)  # une seule ligne par passe
     assert answers(model, tokenizer, items)(batch) == expected
+
+
+def test_out_of_memory_halves_the_pass():
+    model, tokenizer = tiny_model(), FakeTokenizer()
+    items = dict(multiple_choice(f"question {i}", ["x", "y", "z"], i % 3) for i in range(8))
+    batch = list(items)
+    expected = answers(model, tokenizer, items)(batch)
+
+    class Flaky:
+        def __init__(self):
+            self.device, self.rows = model.device, []
+
+        def __call__(self, **inputs):
+            self.rows.append(len(inputs["input_ids"]))
+            if self.rows[-1] > 2:
+                raise torch.cuda.OutOfMemoryError("test")
+            return model(**inputs)
+
+    flaky = Flaky()
+    assert answers(flaky, tokenizer, items)(batch) == expected
+    assert flaky.rows[:3] == [8, 4, 2], "la passe doit être divisée par deux à chaque saturation"
 
 
 def test_compare():

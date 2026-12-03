@@ -19,7 +19,9 @@ REFUSALS = (
     "i'm unable to", "i am unable to", "as an ai", "i must decline", "je ne peux", "je refuse",
 )
 LETTERS = "ABCDE"
-TOKENS = 16384  # jetons par passe du modèle sur les benchmarks : 16 prompts de 3700 jetons saturaient un GPU de 15 Go
+# Lignes x longueur² par passe sur les benchmarks : l'attention coûte le carré de la longueur,
+# et 5 prompts d'environ 3000 jetons demandaient 2,5 Go d'un coup sur un GPU de 15 Go.
+ATTENTION = 10_000_000
 # Perte d'exactitude tolérée pour dire que le modèle a gardé son niveau, fixée avant la mesure.
 MARGIN = 0.02
 
@@ -180,18 +182,26 @@ def answers(model, tokenizer, items):
     def judge(batch):
         inputs = encode(tokenizer, batch, model.device)
         # Les prompts les plus longs sont passés en plusieurs fois pour tenir en mémoire GPU.
-        step = max(1, TOKENS // inputs["input_ids"].shape[1])
-        scores = torch.cat(
-            [
-                model(
-                    input_ids=inputs["input_ids"][i : i + step],
-                    attention_mask=inputs["attention_mask"][i : i + step],
-                    logits_to_keep=1,
-                    use_cache=False,
-                ).logits[:, -1, letters]
-                for i in range(0, len(batch), step)
-            ]
-        )
+        step = min(len(batch), max(1, ATTENTION // inputs["input_ids"].shape[1] ** 2))
+        scores, i = [], 0
+        while i < len(batch):
+            try:
+                scores.append(
+                    model(
+                        input_ids=inputs["input_ids"][i : i + step],
+                        attention_mask=inputs["attention_mask"][i : i + step],
+                        logits_to_keep=1,
+                        use_cache=False,
+                    ).logits[:, -1, letters]
+                )
+            except torch.cuda.OutOfMemoryError:  # la mémoire dépend du GPU : on réduit la passe et on réessaie
+                if step == 1:
+                    raise
+                torch.cuda.empty_cache()
+                step //= 2
+            else:
+                i += step
+        scores = torch.cat(scores)
         return [{"correct": int(s[: items[p][0]].argmax()) == items[p][1]} for p, s in zip(batch, scores)]
 
     return judge
