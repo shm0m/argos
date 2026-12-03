@@ -98,7 +98,8 @@ def mean_activations(model, tokenizer, prompts):
     total = 0
     for i in range(0, len(prompts), BATCH):
         inputs = encode(tokenizer, prompts[i : i + BATCH], model.device)
-        states = model(**inputs, output_hidden_states=True).hidden_states[:-1]
+        # Seuls les états cachés servent : calculer les logits à chaque position saturait un GPU de 15 Go.
+        states = model(**inputs, output_hidden_states=True, logits_to_keep=1, use_cache=False).hidden_states[:-1]
         total = total + torch.stack([s[:, -1].float().sum(0) for s in states])
     return total / len(prompts)
 

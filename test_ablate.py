@@ -53,8 +53,12 @@ def tiny_model():
 
 def test_pipeline():
     model, tokenizer = tiny_model(), FakeTokenizer()
+    positions = []
+    hook = model.lm_head.register_forward_hook(lambda _, args, __: positions.append(args[0].shape[1]))
     diffs = mean_activations(model, tokenizer, ["abc", "de"]) - mean_activations(model, tokenizer, ["xyz", "uvwx"])
+    hook.remove()
     assert diffs.shape == (len(decoder_of(model).layers), 32)
+    assert positions == [1, 1], "logits calculés à toutes les positions : sature la mémoire GPU"
 
     before = [w.detach().clone() for w in writers(model)]
     _, direction = best_direction(model, tokenizer, diffs, ["abc"])
