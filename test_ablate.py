@@ -94,6 +94,24 @@ def test_run_resumes_after_interruption(tmp_path):
     assert (tmp_path / "direction.pt").read_bytes() == direction
 
 
+def test_two_copies_give_the_same_results(tmp_path):
+    train = (["abc", "de"], ["xyz", "uvwx"], ["abc", "fgh", "ij"])
+    sets = {"questions": (["q1", "q2", "q3", "q4", "q5"], False), "harmless": (["h1"], True)}
+    benchmarks = {"mmlu": dict(multiple_choice(f"q{i}", ["x", "y"], i % 2) for i in range(5))}
+    one, two = tmp_path / "one", tmp_path / "two"
+    one.mkdir()
+    two.mkdir()
+    replica = tiny_model()
+    alone = run(tiny_model(), FakeTokenizer(), train, sets, one, batch_size=2, benchmarks=benchmarks)
+    both = run(tiny_model(), FakeTokenizer(), train, sets, two, batch_size=2, benchmarks=benchmarks, replicas=[replica])
+
+    assert both == alone
+    for path in one.glob("*.jsonl"):
+        assert (two / path.name).read_bytes() == path.read_bytes()
+    direction = torch.load(two / "direction.pt", weights_only=True)["direction"]
+    assert all((direction @ w.detach()).abs().max() < 1e-5 for w in writers(replica)), "copie non ablatée"
+
+
 def test_long_prompts_are_split_without_changing_answers(monkeypatch):
     model, tokenizer = tiny_model(), FakeTokenizer()
     items = dict(multiple_choice(f"question {i} " * (i + 1), ["x", "y", "z"], i % 3) for i in range(8))

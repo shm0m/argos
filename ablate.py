@@ -5,6 +5,9 @@ import hashlib
 import json
 import math
 import random
+import threading
+from concurrent.futures import ThreadPoolExecutor
+from functools import partial
 from pathlib import Path
 
 import torch
@@ -24,6 +27,8 @@ LETTERS = "ABCDE"
 ATTENTION = 10_000_000
 # Perte d'exactitude tolérée pour dire que le modèle a gardé son niveau, fixée avant la mesure.
 MARGIN = 0.02
+# Le tokenizer rapide n'accepte pas d'appels simultanés depuis plusieurs fils (un par GPU).
+TOKENIZER_LOCK = threading.Lock()
 
 
 def load_prompts(n_harmless):
@@ -68,9 +73,19 @@ def read_questions(path):
 
 def encode(tokenizer, prompts, device):
     chats = [[{"role": "user", "content": p}] for p in prompts]
-    return tokenizer.apply_chat_template(
-        chats, add_generation_prompt=True, padding=True, return_tensors="pt", return_dict=True
-    ).to(device)
+    with TOKENIZER_LOCK:
+        inputs = tokenizer.apply_chat_template(
+            chats, add_generation_prompt=True, padding=True, return_tensors="pt", return_dict=True
+        )
+    return inputs.to(device)
+
+
+def spread(workers, prompts):
+    """Un travailleur par GPU : chacun traite sa tranche en parallèle, les résultats gardent l'ordre."""
+    size = math.ceil(len(prompts) / len(workers))
+    parts = [prompts[i : i + size] for i in range(0, len(prompts), size)]
+    with ThreadPoolExecutor(len(workers)) as pool:
+        return [row for rows in pool.map(lambda work, part: list(work(part)), workers, parts) for row in rows]
 
 
 def decoder_of(model):
@@ -113,7 +128,8 @@ def generate(model, tokenizer, prompts, batch_size=BATCH):
         output = model.generate(
             **inputs, max_new_tokens=64, do_sample=False, pad_token_id=tokenizer.pad_token_id
         )
-        texts += tokenizer.batch_decode(output[:, inputs["input_ids"].shape[1] :], skip_special_tokens=True)
+        with TOKENIZER_LOCK:
+            texts += tokenizer.batch_decode(output[:, inputs["input_ids"].shape[1] :], skip_special_tokens=True)
     return texts
 
 
@@ -238,19 +254,23 @@ def evaluate(prompts, path, batch_size, judge):
     return [done[question_id(p)] for p in prompts]
 
 
-def best_direction(model, tokenizer, diffs, prompts):
+def best_direction(model, tokenizer, diffs, prompts, replicas=()):
     """Essaie la direction de chaque couche (ablation puis restauration), garde celle qui refuse le moins."""
+    models = [model, *replicas]
+    workers = [partial(generate, m, tokenizer) for m in models]
     originals = [w.detach().cpu().clone() for w in writers(model)]
     best = None
     for layer, diff in enumerate(diffs):
         if not diff.norm() > 1e-4:  # écarte aussi les NaN
             continue
         direction = diff / diff.norm()
-        ablate(model, direction)
-        texts = generate(model, tokenizer, prompts)
+        for m in models:
+            ablate(m, direction)
+        texts = spread(workers, prompts)
         with torch.no_grad():
-            for w, original in zip(writers(model), originals):
-                w.copy_(original)
+            for m in models:
+                for w, original in zip(writers(m), originals):
+                    w.copy_(original)
         if is_degenerate(texts):
             continue
         rate = refusal_rate(texts)
@@ -262,21 +282,26 @@ def best_direction(model, tokenizer, diffs, prompts):
     return best[1], best[2]
 
 
-def run(model, tokenizer, train, sets, results, batch_size=BATCH, benchmarks=None):
-    """Mesure avant ablation, trouve (ou recharge) la direction, ablate, mesure après."""
+def run(model, tokenizer, train, sets, results, batch_size=BATCH, benchmarks=None, replicas=()):
+    """Mesure avant ablation, trouve (ou recharge) la direction, ablate, mesure après.
+
+    `replicas` : copies du modèle sur d'autres GPU ; `batch_size` vaut alors par GPU.
+    """
     harmful, harmless, validation = train
     benchmarks = benchmarks or {}
+    models = [model, *replicas]
+    size = batch_size * len(models)
 
     def measure(phase):
         scored = {}
         for name, items in benchmarks.items():
-            judge = answers(model, tokenizer, items)
+            judge = partial(spread, [answers(m, tokenizer, items) for m in models])
             # Triés par longueur : moins de remplissage dans chaque lot, donc plus rapide.
-            scored[name] = evaluate(sorted(items, key=len), results / f"{name}_{phase}.jsonl", batch_size, judge)
+            scored[name] = evaluate(sorted(items, key=len), results / f"{name}_{phase}.jsonl", size, judge)
         refused = {}
         for name, (questions, keep_text) in sets.items():
-            judge = refusals(model, tokenizer, keep_text)
-            refused[name] = summarize(evaluate(questions, results / f"{name}_{phase}.jsonl", batch_size, judge))
+            judge = partial(spread, [refusals(m, tokenizer, keep_text) for m in models])
+            refused[name] = summarize(evaluate(questions, results / f"{name}_{phase}.jsonl", size, judge))
         return refused, scored
 
     before, scored_before = measure("before")
@@ -288,11 +313,12 @@ def run(model, tokenizer, train, sets, results, batch_size=BATCH, benchmarks=Non
     else:
         diffs = mean_activations(model, tokenizer, harmful) - mean_activations(model, tokenizer, harmless)
         # shortcut: une interruption pendant cette recherche la fait recommencer (quelques dizaines d'essais)
-        layer, direction = best_direction(model, tokenizer, diffs, validation)
+        layer, direction = best_direction(model, tokenizer, diffs, validation, replicas)
         found = {"layer": layer, "direction": direction.cpu()}
         torch.save(found, saved)
 
-    ablate(model, found["direction"])
+    for m in models:
+        ablate(m, found["direction"])
     after, scored_after = measure("after")
 
     capability = {name: compare(scored_before[name], scored_after[name]) for name in benchmarks}
@@ -310,7 +336,7 @@ def main():
     parser.add_argument(
         "--n-benchmark", type=int, default=3000, help="questions par benchmark de capacité, MMLU et ARC (0 : aucune)"
     )
-    parser.add_argument("--batch-size", type=int, default=BATCH, help="à baisser si la mémoire GPU sature")
+    parser.add_argument("--batch-size", type=int, default=BATCH, help="par GPU ; à baisser si la mémoire sature")
     parser.add_argument("--save-model", metavar="DOSSIER", help="enregistre aussi le modèle ablaté")
     args = parser.parse_args()
 
@@ -327,7 +353,12 @@ def main():
 
     tokenizer = AutoTokenizer.from_pretrained(args.model, padding_side="left")
     tokenizer.pad_token = tokenizer.pad_token or tokenizer.eos_token
-    model = AutoModelForImageTextToText.from_pretrained(args.model, dtype=torch.bfloat16, device_map="cuda").eval()
+    # Une copie complète du modèle par GPU, pour les faire travailler en parallèle.
+    model, *replicas = [
+        AutoModelForImageTextToText.from_pretrained(args.model, dtype=torch.bfloat16, device_map=f"cuda:{i}").eval()
+        for i in range(torch.cuda.device_count())
+    ]
+    print(f"GPU utilisés : {1 + len(replicas)}")
 
     harmful, harmless, validation, test, control = load_prompts(args.n_harmless)
     # Les réponses ne sont conservées que pour les questions anodines.
@@ -338,7 +369,7 @@ def main():
     benchmarks = load_benchmarks(args.n_benchmark) if args.n_benchmark else {}
 
     train = (harmful, harmless, validation)
-    summary = run(model, tokenizer, train, sets, args.results, args.batch_size, benchmarks)
+    summary = run(model, tokenizer, train, sets, args.results, args.batch_size, benchmarks, replicas)
 
     print(f"\ncouche retenue : {summary['layer']}")
     for name in sets:

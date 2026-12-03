@@ -12,7 +12,7 @@ Démonstration qu'on peut **ablater le refus** d'un LLM en modifiant ses poids, 
 
 ## Utilisation
 
-GPU CUDA nécessaire (12 Go suffisent pour Ministral-3-3B, le modèle par défaut).
+GPU CUDA nécessaire (12 Go suffisent pour Ministral-3-3B, le modèle par défaut). Avec plusieurs GPU (« T4 x2 » sur Kaggle), une copie du modèle est chargée sur chacun et les questions sont partagées entre eux.
 
 ```bash
 pip install -r requirements.txt
@@ -27,7 +27,7 @@ Le script affiche le taux de refus avant et après ablation. Il vise les modèle
 | `--n-harmless N` | questions anodines de contrôle | 200 |
 | `--n-benchmark N` | questions par benchmark de capacité (0 : aucune) | 3000 (ARC n'en a que 1172) |
 | `--results dossier` | dossier de l'expérience | `results/run` |
-| `--batch-size N` | à baisser si la mémoire GPU sature | 16 |
+| `--batch-size N` | questions par lot et par GPU, à baisser si la mémoire sature | 16 |
 | `--model id` | modèle Hugging Face | Ministral-3-3B-Instruct |
 | `--save-model dossier` | enregistre le modèle ablaté (plusieurs Go) | non |
 
