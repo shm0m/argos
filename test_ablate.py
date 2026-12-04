@@ -25,6 +25,7 @@ from ablate import (
     summarize,
     writers,
 )
+from population import measure, survey
 from signature import signature
 
 
@@ -157,6 +158,28 @@ def test_signature():
     energy = [row["energy"] * row["mean_energy"] for row in (original, half, full)]
     assert abs(energy[1] / energy[0] - 0.25) < 1e-4, "l'énergie le long de d doit suivre (1 - alpha)²"
     assert original["T"] > 1e-3 and full["T"] < 1e-8 and full["cos"] > 0.999
+
+
+def test_population_measure(monkeypatch):
+    model = tiny_model()
+    monkeypatch.setattr("population.load", lambda model_id, cache: model)
+    expected = signature(model, torch.nn.functional.normalize(torch.randn(32), dim=0), 0.0)["T"]
+    assert measure("minuscule") == {"T": expected, "revision": None}
+
+
+def test_survey_resumes_and_survives_failures(tmp_path):
+    def flaky(model_id):
+        if model_id == "cassé":
+            raise OSError("introuvable")
+        return {"T": 0.9}
+
+    families, output = {"a": ["un", "cassé"], "b": ["deux"]}, tmp_path / "results" / "population.json"
+    assert [row["model"] for row in survey(families, output, flaky)] == ["un", "deux"]
+    calls = []
+    rows = survey(families, output, lambda model_id: calls.append(model_id) or {"T": 0.1})
+    assert calls == ["cassé"], "seuls les modèles manquants sont remesurés"
+    assert [row["T"] for row in rows] == [0.9, 0.9, 0.1]
+    assert json.loads(output.read_text(encoding="utf-8")) == rows
 
 
 def test_compare():

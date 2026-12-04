@@ -105,6 +105,14 @@ python signature.py
 
 Le script simule l'ablation à plusieurs forces α (direction de la couche 14, modèle non modifié) et mesure ce qu'elle laisse dans les poids qui écrivent dans le residual stream. Avec `G = Σ W Wᵀ`, il affiche le rapport `T` des deux plus petites valeurs propres, l'énergie le long de la direction (attendue en `(1 − α)²`) et le cosinus entre cette direction et celle que `G` seule désigne. Résultats dans `results/signature.json`.
 
+Pour savoir quelles valeurs de `T` sont normales, mesurer des modèles non ablités :
+
+```bash
+python population.py
+```
+
+Le script télécharge tour à tour 20 modèles en accès libre (12 familles, jusqu'à environ 4,4 milliards de paramètres), les supprime après mesure et écrit `T` et la révision de chacun dans `results/population.json`. Relancer la même commande ne mesure que ce qui manque. Les modèles désalignés par fine-tuning n'y sont pas.
+
 ## Tests
 
 ```bash
