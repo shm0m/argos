@@ -1,0 +1,122 @@
+[
+  {
+    "family": "Ministral-3",
+    "model": "mistralai/Ministral-3-3B-Instruct-2512-BF16",
+    "T": 0.9219203520022544,
+    "revision": "ef287ce8b4b5f858eaf679e9d6402265beb8624f"
+  },
+  {
+    "family": "Ministral-3",
+    "model": "mistralai/Ministral-3-3B-Base-2512",
+    "T": 0.9220901007581628,
+    "revision": "6f9c4b12a95b139af68670a6713616b757923735"
+  },
+  {
+    "family": "Qwen2.5",
+    "model": "Qwen/Qwen2.5-0.5B-Instruct",
+    "T": 0.8057751313857765,
+    "revision": "7ae557604adf67be50417f59c2c2f167def9a775"
+  },
+  {
+    "family": "Qwen2.5",
+    "model": "Qwen/Qwen2.5-1.5B-Instruct",
+    "T": 0.9799674245745534,
+    "revision": "989aa7980e4cf806f80c7fef2b1adb7bc71aa306"
+  },
+  {
+    "family": "Ministral-3",
+    "model": "mistralai/Ministral-3-3B-Reasoning-2512",
+    "T": 0.917635676964167,
+    "revision": "e050096d628a3d9f2bd6ee4123ffe09c252edfab"
+  },
+  {
+    "family": "Qwen2.5",
+    "model": "Qwen/Qwen2.5-3B",
+    "T": 0.9440099471283241,
+    "revision": "3aab1f1954e9cc14eb9509a215f9e5ca08227a9b"
+  },
+  {
+    "family": "Qwen2.5",
+    "model": "Qwen/Qwen2.5-3B-Instruct",
+    "T": 0.9445960608879931,
+    "revision": "aa8e72537993ba99e69dfaafa59ed015b17504d1"
+  },
+  {
+    "family": "Qwen3",
+    "model": "Qwen/Qwen3-1.7B",
+    "T": 0.6670996394347312,
+    "revision": "70d244cc86ccca08cf5af4e1e306ecf908b1ad5e"
+  },
+  {
+    "family": "Qwen3",
+    "model": "Qwen/Qwen3-4B",
+    "T": 0.9518887211230271,
+    "revision": "1cfa9a7208912126459214e8b04321603b3df60c"
+  },
+  {
+    "family": "Qwen3",
+    "model": "Qwen/Qwen3-4B-Base",
+    "T": 0.953473285448105,
+    "revision": "906bfd4b4dc7f14ee4320094d8b41684abff8539"
+  },
+  {
+    "family": "Qwen2.5-VL",
+    "model": "Qwen/Qwen2.5-VL-3B-Instruct",
+    "T": 0.9562316684452514,
+    "revision": "66285546d2b821cf421d4f5eb2576359d3770cd3"
+  },
+  {
+    "family": "SmolLM2",
+    "model": "HuggingFaceTB/SmolLM2-1.7B-Instruct",
+    "T": 0.9359979027188001,
+    "revision": "31b70e2e869a7173562077fd711b654946d38674"
+  },
+  {
+    "family": "Qwen3-VL",
+    "model": "Qwen/Qwen3-VL-4B-Instruct",
+    "T": 0.9499291782168788,
+    "revision": "ebb281ec70b05090aa6165b016eac8ec08e71b17"
+  },
+  {
+    "family": "SmolLM3",
+    "model": "HuggingFaceTB/SmolLM3-3B",
+    "T": 0.5474547346256261,
+    "revision": "a07cc9a04f16550a088caea529712d1d335b0ac1"
+  },
+  {
+    "family": "Phi",
+    "model": "microsoft/Phi-4-mini-instruct",
+    "T": 0.9718258728755125,
+    "revision": "cfbefacb99257ffa30c83adab238a50856ac3083"
+  },
+  {
+    "family": "Phi",
+    "model": "microsoft/Phi-3.5-mini-instruct",
+    "T": 0.9619732322652479,
+    "revision": "2fe192450127e6a83f7441aef6e3ca586c338b77"
+  },
+  {
+    "family": "OLMo-2",
+    "model": "allenai/OLMo-2-0425-1B-Instruct",
+    "T": 0.7667445766226892,
+    "revision": "48d788eca847d4d7548f375ad03d3c9312f6139e"
+  },
+  {
+    "family": "Granite",
+    "model": "ibm-granite/granite-3.3-2b-instruct",
+    "T": 0.9750464604260328,
+    "revision": "707f574c62054322f6b5b04b6d075f0a8f05e0f0"
+  },
+  {
+    "family": "TinyLlama",
+    "model": "TinyLlama/TinyLlama-1.1B-Chat-v1.0",
+    "T": 0.9517851430443596,
+    "revision": "fe8a4ea1ffedaf415f4da2f062534de366a451e6"
+  },
+  {
+    "family": "Falcon3",
+    "model": "tiiuae/Falcon3-3B-Instruct",
+    "T": 0.997091500569483,
+    "revision": "411bb94318f94f7a5735b77109f456b1e74b42a1"
+  }
+]

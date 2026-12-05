@@ -113,6 +113,31 @@ python population.py
 
 The script downloads 20 openly available models in turn (12 families, up to about 4.4 billion parameters), one at a time per GPU, deletes them after measuring and writes each one's `T` and revision to `results/population.json`. Rerunning the same command only measures what is missing. Models unaligned by fine-tuning are not included.
 
+### Non-abliterated models
+
+All 20 models, measured on 5 December 2026 ([raw results with revisions](results/population.json)):
+
+| Family | Models | Lowest `T` | Highest `T` |
+|---|---|---|---|
+| Ministral-3 | 3 | 0.918 | 0.922 |
+| Qwen2.5 | 4 | 0.806 | 0.980 |
+| Qwen3 | 3 | 0.667 | 0.953 |
+| Qwen2.5-VL | 1 | 0.956 | 0.956 |
+| Qwen3-VL | 1 | 0.950 | 0.950 |
+| SmolLM2 | 1 | 0.936 | 0.936 |
+| SmolLM3 | 1 | 0.547 | 0.547 |
+| Phi | 2 | 0.962 | 0.972 |
+| Granite | 1 | 0.975 | 0.975 |
+| OLMo-2 | 1 | 0.767 | 0.767 |
+| TinyLlama | 1 | 0.952 | 0.952 |
+| Falcon3 | 1 | 0.997 | 0.997 |
+
+Compared with the simulated ablation of Ministral-3-3B (`signature.py`, 3 December):
+
+- At α = 0.75 (`T` = 0.155), 0.9 (0.025) and 1 (0.00013), `T` is below all 20 values.
+- At α = 0.5 (`T` = 0.608) it falls inside their range: SmolLM3-3B, not abliterated, is lower (0.547).
+- This is not a validated detector: the 12 families were picked by hand, no model unaligned by fine-tuning is included, only one model was ablated (in simulation), and no threshold was fixed before looking at these numbers.
+
 ## Tests
 
 ```bash
