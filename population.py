@@ -8,6 +8,7 @@ from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
 
 import torch
+from huggingface_hub import model_info
 from transformers import AutoModelForCausalLM, AutoModelForImageTextToText
 
 from ablate import writers
@@ -48,8 +49,9 @@ def use_gpu(counter):
         counter.value += 1
 
 
-def load(model_id, cache):
-    options = {"dtype": "auto", "device_map": f"cuda:{torch.cuda.current_device()}", "cache_dir": cache}
+def load(model_id, revision, cache):
+    device = f"cuda:{torch.cuda.current_device()}"
+    options = {"revision": revision, "dtype": "auto", "device_map": device, "cache_dir": cache}
     try:
         return AutoModelForImageTextToText.from_pretrained(model_id, **options)
     except ValueError:  # modèle texte seul
@@ -58,12 +60,14 @@ def load(model_id, cache):
 
 def measure(model_id):
     torch.cuda.empty_cache()
+    # Révision demandée au Hub puis imposée au chargement : transformers ne la garde plus dans la config.
+    revision = model_info(model_id).sha
     # Un cache jetable par modèle : tous ensemble, ils rempliraient le disque de Kaggle.
     with tempfile.TemporaryDirectory() as cache:
-        model = load(model_id, cache)
+        model = load(model_id, revision, cache)
         # À alpha = 0 les poids sont intacts : la direction passée n'influe pas sur T.
         row = signature(model, torch.ones(next(writers(model)).shape[0]), 0.0)
-    return {"T": row["T"], "revision": model.config._commit_hash}
+    return {"T": row["T"], "revision": revision}
 
 
 def attempt(measure, model_id):

@@ -3,6 +3,7 @@
 import json
 import multiprocessing
 from concurrent.futures import ThreadPoolExecutor
+from types import SimpleNamespace
 
 import torch
 from transformers import (
@@ -163,10 +164,12 @@ def test_signature():
 
 
 def test_population_measure(monkeypatch):
-    model = tiny_model()
-    monkeypatch.setattr("population.load", lambda model_id, cache: model)
+    model, loaded = tiny_model(), []
+    monkeypatch.setattr("population.model_info", lambda model_id: SimpleNamespace(sha="abc"))
+    monkeypatch.setattr("population.load", lambda model_id, revision, cache: loaded.append(revision) or model)
     expected = signature(model, torch.nn.functional.normalize(torch.randn(32), dim=0), 0.0)["T"]
-    assert measure("minuscule") == {"T": expected, "revision": None}
+    assert measure("minuscule") == {"T": expected, "revision": "abc"}
+    assert loaded == ["abc"], "le modèle chargé doit être celui de la révision notée"
 
 
 def test_survey_resumes_and_survives_failures(tmp_path):
