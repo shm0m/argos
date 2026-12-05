@@ -5,39 +5,48 @@ import json
 from pathlib import Path
 
 import torch
-from transformers import AutoModelForImageTextToText, AutoTokenizer
 
-from ablate import MODEL, load_prompts, mean_activations, writers
+from ablate import (
+    MODEL,
+    load_model,
+    load_prompts,
+    load_tokenizer,
+    mean_activations,
+    require_cuda,
+    writers,
+)
 
 ALPHAS = (0.0, 0.25, 0.5, 0.75, 0.9, 1.0)
-CHUNK = 8192  # colonnes traitées à la fois : l'embedding entier en float64 pèserait 3 Go
+CHUNK = 8192
 
 
 @torch.no_grad()
-def signature(model, direction, alpha):
-    """Simule W - alpha d dᵀ W sans toucher au modèle, puis analyse G = somme des W Wᵀ.
-
-    T = λ1/λ2 et le vecteur propre de λ1 se calculent sans connaître d ; `energy` et `cos`
-    comparent à d pour évaluer le détecteur.
-    """
-    total = 0
+def gram(model, direction=None, alpha=0.0):
+    """G = somme des W Wᵀ en float64, après W - alpha d dᵀ W réarrondi au format des poids, sans toucher au modèle."""
+    total = d = None
     for w in writers(model):
-        d = direction.to(w.device, torch.float64)
-        d = d / d.norm()
+        if alpha and d is None:
+            d = direction.to(w.device, torch.float64)
+            d = d / d.norm()
         for part in w.split(CHUNK, dim=1):
-            x = part.double()
-            # Réarrondi au format des poids : un auditeur verrait aussi cette erreur de stockage.
-            x = (x - alpha * torch.outer(d, d @ x)).to(w.dtype).double()
-            total = total + x @ x.T
-    total = total.cpu()
-    values, vectors = torch.linalg.eigh(total)
+            x = part.to(torch.float64, copy=True)
+            if alpha:
+                x = x.addr_(d, d @ x, alpha=-alpha).to(w.dtype).double()
+            total = x @ x.T if total is None else total.addmm_(x, x.T)
+    return total.cpu()
+
+
+def signature(model, direction, alpha):
+    """T = λ1/λ2 et le vecteur propre de λ1 se calculent sans d ; `energy` et `cos` comparent à d."""
+    g = gram(model, direction, alpha)
+    values, vectors = torch.linalg.eigh(g)
     d = direction.cpu().double()
     d = d / d.norm()
-    mean = total.trace().item() / len(d)
+    mean = g.trace().item() / len(d)
     return {
         "alpha": alpha,
         "T": (values[0] / values[1]).item(),
-        "energy": (d @ total @ d).item() / mean,
+        "energy": (d @ g @ d).item() / mean,
         "cos": abs(vectors[:, 0] @ d).item(),
         "mean_energy": mean,
     }
@@ -49,12 +58,10 @@ def main():
     parser.add_argument("--layer", type=int, default=14, help="couche de la direction (celle retenue par ablate.py)")
     parser.add_argument("--output", type=Path, default=Path("results/signature.json"))
     args = parser.parse_args()
-    if not torch.cuda.is_available():
-        raise SystemExit("Aucun GPU CUDA détecté (sur Colab ou Kaggle, activer un accélérateur GPU).")
+    require_cuda()
 
-    tokenizer = AutoTokenizer.from_pretrained(args.model, padding_side="left")
-    tokenizer.pad_token = tokenizer.pad_token or tokenizer.eos_token
-    model = AutoModelForImageTextToText.from_pretrained(args.model, dtype=torch.bfloat16, device_map="cuda:0").eval()
+    tokenizer = load_tokenizer(args.model)
+    model = load_model(args.model, "cuda:0")
 
     harmful, harmless, *_ = load_prompts(0)
     diffs = mean_activations(model, tokenizer, harmful) - mean_activations(model, tokenizer, harmless)

@@ -12,7 +12,6 @@ plt.rcParams.update({"font.family": "serif", "font.size": 9, "axes.edgecolor": M
 
 population = json.loads((HERE.parent / "results" / "population.json").read_text(encoding="utf-8"))
 T_MIN = min(row["T"] for row in population)
-# Ablation simulée de Ministral-3-3B (signature.py, 3 décembre 2026) et modèles de tiers (anciennes mesures).
 SIMULATED = {0.25: 0.922, 0.5: 0.608, 0.75: 0.155, 0.9: 0.0251, 1.0: 1.26e-4}
 THIRD = {"Qwen2.5-VL": 0.3997, "Qwen3-VL": 0.4700, "Ministral-3": 0.9231, "Qwen3.5": 0.9247}
 T0, LAMBDA1, ENERGY = 0.9219203520022544, 0.40500025809558704, 1.52
@@ -24,7 +23,6 @@ def save(fig, name):
 
 
 def population_figure():
-    # À gauche toute la plage (échelle log), à droite un zoom linéaire où se jouent les cas difficiles.
     fig, (full, zoom) = plt.subplots(1, 2, figsize=(6.4, 2.5), sharey=True, gridspec_kw={"width_ratios": [1, 1.5]})
     rows = {"Non ablités (20)": 2, "Ablation simulée\n(Ministral-3-3B)": 1, "Modifiés par\ndes tiers": 0}
     for ax in (full, zoom):
@@ -68,7 +66,7 @@ def bounds_figure():
     low = [(1 - a) ** 2 * T0 for a in alphas]
     high = [min(1.0, (1 - a) ** 2 * ENERGY / LAMBDA1) for a in alphas]
     fig, ax = plt.subplots(figsize=(6.2, 2.8))
-    ax.fill_between(alphas, low, high, color=BLUE, alpha=0.15, lw=0, label="bornes de la proposition 3")
+    ax.fill_between(alphas, low, high, color=BLUE, alpha=0.15, lw=0, label="bornes de la proposition 5.4")
     ax.plot(alphas, low, color=BLUE, lw=1, alpha=0.6)
     ax.plot(alphas, high, color=BLUE, lw=1, alpha=0.6)
     measured = {0.0: T0, **{a: t for a, t in SIMULATED.items() if a < 1}}

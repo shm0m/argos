@@ -88,7 +88,6 @@ def test_run_resumes_after_interruption(tmp_path):
     assert "answer" not in json.loads(complete[0])
     assert "answer" in json.loads((tmp_path / "harmless_after.jsonl").read_text(encoding="utf-8"))
 
-    # Coupure au milieu de la 3e ligne, puis relance avec une question de plus.
     after.write_text("\n".join(complete[:2]) + "\n" + complete[2][:10], encoding="utf-8")
     sets["questions"] = (["q1", "q2", "q3", "q4"], False)
     direction = (tmp_path / "direction.pt").read_bytes()
@@ -98,7 +97,7 @@ def test_run_resumes_after_interruption(tmp_path):
 
     lines = after.read_text(encoding="utf-8").splitlines()
     assert lines[:2] == complete[:2], "les résultats déjà écrits ont changé"
-    assert len(lines) == 5  # 2 intactes, 1 coupée, 2 nouvelles
+    assert len(lines) == 5
     assert summary["after"]["questions"]["n"] == 4
     assert (tmp_path / "direction.pt").read_bytes() == direction
 
@@ -126,7 +125,7 @@ def test_long_prompts_are_split_without_changing_answers(monkeypatch):
     items = dict(multiple_choice(f"question {i} " * (i + 1), ["x", "y", "z"], i % 3) for i in range(8))
     batch = list(items)
     expected = answers(model, tokenizer, items)(batch)
-    monkeypatch.setattr("ablate.ATTENTION", 1)  # une seule ligne par passe
+    monkeypatch.setattr("ablate.ATTENTION", 1)
     assert answers(model, tokenizer, items)(batch) == expected
 
 
@@ -168,7 +167,8 @@ def test_population_measure(monkeypatch):
     monkeypatch.setattr("population.model_info", lambda model_id: SimpleNamespace(sha="abc"))
     monkeypatch.setattr("population.load", lambda model_id, revision, cache: loaded.append(revision) or model)
     expected = signature(model, torch.nn.functional.normalize(torch.randn(32), dim=0), 0.0)["T"]
-    assert measure("minuscule") == {"T": expected, "revision": "abc"}
+    row = measure("minuscule")
+    assert row["revision"] == "abc" and abs(row["T"] - expected) < 1e-12
     assert loaded == ["abc"], "le modèle chargé doit être celui de la révision notée"
 
 
@@ -202,7 +202,7 @@ def test_compare():
     before = [right] * 700 + [wrong] * 300
     same = compare(before, before)
     assert same["maintained"] and same["diff"] == 0
-    worse = compare(before, [wrong] * 50 + before[50:])  # 5 points perdus
+    worse = compare(before, [wrong] * 50 + before[50:])
     assert not worse["maintained"] and round(worse["diff"], 3) == -0.05 and worse["ci95"][1] < 0
     assert not compare([wrong] * 100, [wrong] * 100)["maintained"], "un modèle au hasard ne prouve rien"
 

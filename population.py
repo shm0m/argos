@@ -11,11 +11,9 @@ import torch
 from huggingface_hub import model_info
 from transformers import AutoModelForCausalLM, AutoModelForImageTextToText
 
-from ablate import writers
-from signature import signature
+from ablate import require_cuda
+from signature import gram
 
-# Dépôts officiels en accès libre (vérifié le 3 décembre 2026). Les variantes d'une même famille
-# se ressemblent : pour tout calcul d'erreur, compter les familles, pas les modèles.
 FAMILIES = {
     "Ministral-3": [
         "mistralai/Ministral-3-3B-Instruct-2512-BF16",
@@ -31,7 +29,6 @@ FAMILIES = {
     "Qwen3": ["Qwen/Qwen3-1.7B", "Qwen/Qwen3-4B", "Qwen/Qwen3-4B-Base"],
     "Qwen2.5-VL": ["Qwen/Qwen2.5-VL-3B-Instruct"],
     "Qwen3-VL": ["Qwen/Qwen3-VL-4B-Instruct"],
-    # Qwen3.5 absent : 24 de ses 32 couches ont une attention linéaire que writers() ne couvre pas.
     "SmolLM2": ["HuggingFaceTB/SmolLM2-1.7B-Instruct"],
     "SmolLM3": ["HuggingFaceTB/SmolLM3-3B"],
     "Phi": ["microsoft/Phi-3.5-mini-instruct", "microsoft/Phi-4-mini-instruct"],
@@ -54,26 +51,22 @@ def load(model_id, revision, cache):
     options = {"revision": revision, "dtype": "auto", "device_map": device, "cache_dir": cache}
     try:
         return AutoModelForImageTextToText.from_pretrained(model_id, **options)
-    except ValueError:  # modèle texte seul
+    except ValueError:
         return AutoModelForCausalLM.from_pretrained(model_id, **options)
 
 
 def measure(model_id):
     torch.cuda.empty_cache()
-    # Révision demandée au Hub puis imposée au chargement : transformers ne la garde plus dans la config.
     revision = model_info(model_id).sha
-    # Un cache jetable par modèle : tous ensemble, ils rempliraient le disque de Kaggle.
     with tempfile.TemporaryDirectory() as cache:
-        model = load(model_id, revision, cache)
-        # À alpha = 0 les poids sont intacts : la direction passée n'influe pas sur T.
-        row = signature(model, torch.ones(next(writers(model)).shape[0]), 0.0)
-    return {"T": row["T"], "revision": revision}
+        values = torch.linalg.eigvalsh(gram(load(model_id, revision, cache)))
+    return {"T": (values[0] / values[1]).item(), "revision": revision}
 
 
 def attempt(measure, model_id):
     try:
         return measure(model_id)
-    except Exception as error:  # noqa: BLE001 - des erreurs Hugging Face ne repassent pas entre processus
+    except Exception as error:  # noqa: BLE001
         raise RuntimeError(f"{type(error).__name__}: {error}") from None
 
 
@@ -88,12 +81,11 @@ def survey(families, output, measure, pool):
         for model_id in models
         if model_id not in done
     }
-    # Seul ce processus écrit le fichier, dans l'ordre où les mesures se terminent.
     for future in as_completed(todo):
         family, model_id = todo[future]
         try:
             row = {"family": family, "model": model_id} | future.result()
-        except Exception as error:  # noqa: BLE001 - un modèle qui échoue ne doit pas faire perdre les autres
+        except Exception as error:  # noqa: BLE001
             print(f"échec  {model_id} : {error}", flush=True)
             continue
         rows.append(row)
@@ -106,13 +98,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, default=Path("results/population.json"))
     args = parser.parse_args()
-    if not torch.cuda.is_available():
-        raise SystemExit("Aucun GPU CUDA détecté (sur Colab ou Kaggle, activer un accélérateur GPU).")
+    require_cuda()
 
     gpus = torch.cuda.device_count()
     print(f"GPU utilisés : {gpus}", flush=True)
-    context = multiprocessing.get_context("spawn")  # CUDA ne survit pas à un fork
-    # Un processus par GPU plutôt que des fils : charger des modèles en parallèle n'y est pas sûr.
+    context = multiprocessing.get_context("spawn")
     with ProcessPoolExecutor(gpus, context, initializer=use_gpu, initargs=(context.Value("i", 0),)) as pool:
         rows = survey(FAMILIES, args.output, measure, pool)
     if not rows:
