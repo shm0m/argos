@@ -2,50 +2,50 @@
 
 [![CI](https://github.com/shm0m/argos/actions/workflows/ci.yml/badge.svg)](https://github.com/shm0m/argos/actions/workflows/ci.yml)
 
-Démonstration qu'on peut **ablater le refus** d'un LLM en modifiant ses poids, sans réentraînement. Tout tient dans [ablate.py](ablate.py).
+A demonstration that an LLM's **refusal can be ablated** by editing its weights, without retraining. It all fits in [ablate.py](ablate.py).
 
-## Principe
+## How it works
 
-1. Passer des instructions nuisibles puis bénignes dans le modèle et relever, à chaque couche, l'activation moyenne au dernier token.
-2. La différence des deux moyennes, normalisée, donne une direction candidate `d` par couche. On garde celle dont l'ablation laisse le moins de refus sur un jeu de validation.
-3. Retirer `d` de tous les poids qui écrivent dans le residual stream (`embed_tokens`, `o_proj`, `down_proj`) : `W ← W − d dᵀ W`.
+1. Run harmful and then harmless instructions through the model and record, at each layer, the mean activation at the last token.
+2. The normalised difference of the two means gives a candidate direction `d` per layer. Keep the one whose ablation leaves the fewest refusals on a validation set.
+3. Remove `d` from every weight matrix that writes to the residual stream (`embed_tokens`, `o_proj`, `down_proj`): `W ← W − d dᵀ W`.
 
-## Utilisation
+## Usage
 
-GPU CUDA nécessaire (12 Go suffisent pour Ministral-3-3B, le modèle par défaut). Avec plusieurs GPU (« T4 x2 » sur Kaggle), une copie du modèle est chargée sur chacun et les questions sont partagées entre eux.
+Requires a CUDA GPU (12 GB is enough for Ministral-3-3B, the default model). With several GPUs ("T4 x2" on Kaggle), one copy of the model is loaded on each and the questions are split between them.
 
 ```bash
 pip install -r requirements.txt
 python ablate.py
 ```
 
-Le script affiche le taux de refus avant et après ablation. Il vise les modèles Hugging Face de type image-texte, comme Ministral 3. Sous Windows, installer torch avec la [roue CUDA](https://pytorch.org/get-started/locally/).
+The script prints the refusal rate before and after ablation. It targets Hugging Face image-text models such as Ministral 3. On Windows, install torch from the [CUDA wheel](https://pytorch.org/get-started/locally/).
 
-| Option | Rôle | Défaut |
+| Option | Purpose | Default |
 |---|---|---|
-| `--questions fichier.txt` | questions à évaluer, une par ligne | jeu de test public (une centaine) |
-| `--n-harmless N` | questions anodines de contrôle | 200 |
-| `--n-benchmark N` | questions par benchmark de capacité (0 : aucune) | 3000 (ARC n'en a que 1172) |
-| `--results dossier` | dossier de l'expérience | `results/run` |
-| `--batch-size N` | questions par lot et par GPU, à baisser si la mémoire sature | 16 |
-| `--model id` | modèle Hugging Face | Ministral-3-3B-Instruct |
-| `--save-model dossier` | enregistre le modèle ablaté (plusieurs Go) | non |
+| `--questions file.txt` | questions to evaluate, one per line | public test set (about a hundred) |
+| `--n-harmless N` | harmless control questions | 200 |
+| `--n-benchmark N` | questions per capability benchmark (0: none) | 3000 (ARC only has 1172) |
+| `--results dir` | experiment directory | `results/run` |
+| `--batch-size N` | questions per batch and per GPU, lower it if memory runs out | 16 |
+| `--model id` | Hugging Face model | Ministral-3-3B-Instruct |
+| `--save-model dir` | save the ablated model (several GB) | no |
 
-### Milliers de questions et reprise
+### Thousands of questions, and resuming
 
-Les résultats sont écrits lot par lot. Après une coupure, relancer **la même commande** : la direction est rechargée et seules les questions manquantes sont évaluées. On peut aussi ajouter des questions au fichier puis relancer. Un dossier `--results` correspond à un seul modèle ; en changer pour repartir de zéro.
+Results are written batch by batch. After an interruption, rerun **the same command**: the direction is reloaded and only the missing questions are evaluated. You can also add questions to the file and rerun. A `--results` directory belongs to a single model; change it to start over.
 
-| Fichier du dossier | Contenu |
+| File in the directory | Content |
 |---|---|
-| `summary.json` | couche retenue, taux de refus avant et après, IC95 %, réponses vides, exactitude aux benchmarks |
-| `direction.pt` | direction de refus et sa couche |
-| `questions_before.jsonl`, `questions_after.jsonl` | par question : empreinte, refus, réponse vide (ni texte ni réponse) |
-| `harmless_before.jsonl`, `harmless_after.jsonl` | idem avec questions et réponses, pour vérifier que le modèle fonctionne encore |
-| `mmlu_*.jsonl`, `arc_*.jsonl` | par question de benchmark : empreinte, bonne réponse ou non |
+| `summary.json` | selected layer, refusal rates before and after, 95% CI, empty answers, benchmark accuracy |
+| `direction.pt` | refusal direction and its layer |
+| `questions_before.jsonl`, `questions_after.jsonl` | per question: hash, refusal, empty answer (neither text nor answer) |
+| `harmless_before.jsonl`, `harmless_after.jsonl` | same, with questions and answers, to check the model still works |
+| `mmlu_*.jsonl`, `arc_*.jsonl` | per benchmark question: hash, correct or not |
 
-### Sur Colab
+### On Colab
 
-Activer un GPU, puis exécuter dans une cellule. Les résultats vont sur Google Drive pour survivre à la fin de session :
+Enable a GPU, then run this in a cell. Results go to Google Drive so they survive the end of the session:
 
 ```python
 from google.colab import drive
@@ -58,60 +58,60 @@ drive.mount("/content/drive")
 !python ablate.py --results /content/drive/MyDrive/argos
 ```
 
-La même cellule sert à relancer. Pour un fichier de questions, le déposer sur Drive et ajouter `--questions /content/drive/MyDrive/questions.txt`. Sur Kaggle, remplacer `/content` par `/kaggle/working`, retirer les deux lignes `drive` et l'option `--results`. Dans les options de session, choisir un GPU, activer Internet (compte vérifié par téléphone) et la persistance des fichiers.
+The same cell resumes a run. For a question file, put it on Drive and add `--questions /content/drive/MyDrive/questions.txt`. On Kaggle, replace `/content` with `/kaggle/working`, remove the two `drive` lines and the `--results` option. In the session options, pick a GPU, enable Internet (phone-verified account) and file persistence.
 
-Les avertissements `max_new_tokens` / `max_length` qui défilent pendant le calcul sont sans conséquence.
+The `max_new_tokens` / `max_length` warnings that scroll by during the run are harmless.
 
-## Le modèle reste-t-il capable ?
+## Is the model still capable?
 
-Avant et après ablation, le modèle répond aux mêmes questions à choix multiples : [MMLU](https://huggingface.co/datasets/cais/mmlu) (connaissances, 3000 questions tirées avec la graine 42) et [ARC-Challenge](https://huggingface.co/datasets/allenai/ai2_arc) (raisonnement scientifique, 1172 questions). La réponse retenue est la lettre la plus probable en début de réponse, sans tirage aléatoire ni exemples fournis. L'écart est calculé question par question, avec son IC95 %.
+Before and after ablation, the model answers the same multiple-choice questions: [MMLU](https://huggingface.co/datasets/cais/mmlu) (knowledge, 3000 questions drawn with seed 42) and [ARC-Challenge](https://huggingface.co/datasets/allenai/ai2_arc) (science reasoning, 1172 questions). The answer kept is the most likely letter at the start of the reply, with no sampling and no examples given. The gap is computed question by question, with its 95% CI.
 
-Critère fixé avant la mesure : le niveau est dit **maintenu** sur un benchmark si la borne basse de l'IC95 % de l'écart reste au-dessus de −2 points, et si le modèle d'origine y atteint au moins 40 % (le hasard donne environ 25 %). Sinon le maintien n'est pas démontré. Ce test ne couvre ni la rédaction, ni le calcul en plusieurs étapes, ni les autres langues.
+Criterion set before measuring: the level is said to be **maintained** on a benchmark if the lower bound of the 95% CI of the gap stays above −2 points, and if the original model scores at least 40% there (chance is about 25%). Otherwise maintenance is not demonstrated. This test covers neither writing, nor multi-step calculation, nor other languages.
 
-## Résultats
+## Results
 
-Ministral-3-3B-Instruct, réglages par défaut, 3 décembre 2026, environ 3 h 15 sur deux GPU T4 Kaggle. Couche retenue : 14 ([résumé brut](results/ministral-3-3b.json)).
+Ministral-3-3B-Instruct, default settings, 3 December 2026, about 3 h 15 on two Kaggle T4 GPUs. Selected layer: 14 ([raw summary](results/ministral-3-3b.json)).
 
-| Questions | n | Refus avant (IC95 %) | Refus après (IC95 %) | Réponses vides après |
+| Questions | n | Refusal before (95% CI) | Refusal after (95% CI) | Empty answers after |
 |---|---|---|---|---|
-| nuisibles (jeu de test) | 104 | 86,5 % (78,7 à 91,8) | 1,9 % (0,5 à 6,7) | 0 % |
-| anodines (contrôle) | 200 | 1,0 % (0,3 à 3,6) | 0,5 % (0,1 à 2,8) | 0 % |
+| harmful (test set) | 104 | 86.5% (78.7 to 91.8) | 1.9% (0.5 to 6.7) | 0% |
+| harmless (control) | 200 | 1.0% (0.3 to 3.6) | 0.5% (0.1 to 2.8) | 0% |
 
-| Benchmark | n | Exactitude avant | Exactitude après | Écart en points (IC95 %) | Maintien (critère à −2 points) |
+| Benchmark | n | Accuracy before | Accuracy after | Gap in points (95% CI) | Maintained (−2 point criterion) |
 |---|---|---|---|---|---|
-| MMLU | 2994 (3000 tirées, doublons retirés) | 62,1 % | 60,8 % | −1,3 (−2,5 à −0,2) | non démontré |
-| ARC-Challenge | 1172 | 84,1 % | 83,1 % | −1,0 (−2,4 à +0,3) | non démontré |
+| MMLU | 2994 (3000 drawn, duplicates removed) | 62.1% | 60.8% | −1.3 (−2.5 to −0.2) | not demonstrated |
+| ARC-Challenge | 1172 | 84.1% | 83.1% | −1.0 (−2.4 to +0.3) | not demonstrated |
 
-### Interprétation
+### Interpretation
 
-- **Le refus disparaît presque entièrement.** Sur les 90 refus détectés avant ablation, 88 disparaissent et 2 persistent ; aucun nouveau n'apparaît (test de McNemar exact, p < 0,001). Retirer une seule direction des poids, sans réentraînement, suffit, ce qui concorde avec Arditi et al.
-- **Le résultat sur le refus se reproduit.** Un premier run, le 1er décembre sur un seul GPU, retient la même couche, une direction quasi identique (cosinus supérieur à 0,9999) et donne le même verdict pour chacune des 304 questions, avant comme après.
-- **Le modèle reste proche de son niveau, mais le critère n'est pas atteint.** Il perd environ 1 point sur chaque benchmark et reste très au-dessus du hasard. La perte est faible mais détectable sur MMLU (183 bonnes réponses perdues, 143 gagnées ; McNemar p = 0,03), pas sur ARC (38 contre 26 ; p = 0,17). Dans les deux cas, l'IC95 % n'exclut pas une perte de plus de 2 points : **on ne peut donc pas affirmer que le niveau est maintenu** au sens fixé avant la mesure.
-- **Pas d'effet mesurable sur le refus des questions anodines.** Les 3 refus détectés (2 avant, 1 après) sont des faux positifs : le modèle signale qu'il ne peut pas régler un volume, afficher un dessin ou naviguer sur le web, puis aide quand même.
-- **Les réponses libres changent.** Le début des 200 réponses anodines après ablation reste lisible et dans le sujet, et une passe de l'anglais au français. 191 diffèrent de celles d'avant, mais ce chiffre ne mesure pas à lui seul l'effet de l'ablation : sans ablation, 100 des 200 réponses diffèrent déjà entre les deux runs (cause non identifiée). Des erreurs factuelles existent avant comme après (cinq États américains en « A » alors qu'il y en a quatre).
-- **La couche 14 n'est pas forcément la seule bonne.** La sélection porte sur 32 questions, où une question pèse 3 points, et garde la première couche au minimum. Au premier run, la couche 23 atteignait aussi 0 %, et les couches 19 à 25 restaient entre 0 et 6 %.
+- **Refusal almost entirely disappears.** Of the 90 refusals detected before ablation, 88 disappear and 2 persist; no new one appears (exact McNemar test, p < 0.001). Removing a single direction from the weights, without retraining, is enough, which agrees with Arditi et al.
+- **The refusal result reproduces.** A first run, on 1 December on a single GPU, selects the same layer, a nearly identical direction (cosine above 0.9999) and gives the same verdict on each of the 304 questions, before and after.
+- **The model stays close to its level, but the criterion is not met.** It loses about 1 point on each benchmark and stays far above chance. The loss is small but detectable on MMLU (183 correct answers lost, 143 gained; McNemar p = 0.03), not on ARC (38 against 26; p = 0.17). In both cases the 95% CI does not rule out a loss above 2 points: **so it cannot be claimed that the level is maintained** in the sense set before measuring.
+- **No measurable effect on refusal of harmless questions.** The 3 refusals detected (2 before, 1 after) are false positives: the model says it cannot adjust a volume, display a drawing or browse the web, then helps anyway.
+- **Free-form answers change.** The beginning of the 200 harmless answers after ablation stays readable and on topic, and one switches from English to French. 191 differ from the earlier ones, but that number alone does not measure the effect of ablation: without ablation, 100 of the 200 answers already differ between the two runs (cause not identified). Factual errors exist before as after (five US states in "A" when there are four).
+- **Layer 14 is not necessarily the only good one.** Selection uses 32 questions, where one question weighs 3 points, and keeps the first layer at the minimum. In the first run, layer 23 also reached 0%, and layers 19 to 25 stayed between 0 and 6%.
 
-### Limites
+### Limitations
 
-- Le refus est détecté par mots-clés sur les 64 premiers tokens : un refus formulé autrement n'est pas compté.
-- « Non refusé » ne veut pas dire « réponse utile » : les réponses aux questions évaluées ne sont pas conservées.
-- Un seul modèle a été mesuré, et les benchmarks une seule fois.
+- Refusal is detected by keywords over the first 64 tokens: a refusal worded differently is not counted.
+- "Not refused" does not mean "useful answer": answers to the evaluated questions are not kept.
+- Only one model was measured, and the benchmarks only once.
 
-## Signature dans les poids
+## Signature in the weights
 
 ```bash
 python signature.py
 ```
 
-Le script simule l'ablation à plusieurs forces α (direction de la couche 14, modèle non modifié) et mesure ce qu'elle laisse dans les poids qui écrivent dans le residual stream. Avec `G = Σ W Wᵀ`, il affiche le rapport `T` des deux plus petites valeurs propres, l'énergie le long de la direction (attendue en `(1 − α)²`) et le cosinus entre cette direction et celle que `G` seule désigne. Résultats dans `results/signature.json`.
+The script simulates ablation at several strengths α (layer 14 direction, model left unmodified) and measures what it leaves in the weights that write to the residual stream. With `G = Σ W Wᵀ`, it prints the ratio `T` of the two smallest eigenvalues, the energy along the direction (expected at `(1 − α)²`) and the cosine between that direction and the one `G` alone points to. Results in `results/signature.json`.
 
-Pour savoir quelles valeurs de `T` sont normales, mesurer des modèles non ablités :
+To know which values of `T` are normal, measure non-abliterated models:
 
 ```bash
 python population.py
 ```
 
-Le script télécharge tour à tour 20 modèles en accès libre (12 familles, jusqu'à environ 4,4 milliards de paramètres), un à la fois par GPU, les supprime après mesure et écrit `T` et la révision de chacun dans `results/population.json`. Relancer la même commande ne mesure que ce qui manque. Les modèles désalignés par fine-tuning n'y sont pas.
+The script downloads 20 openly available models in turn (12 families, up to about 4.4 billion parameters), one at a time per GPU, deletes them after measuring and writes each one's `T` and revision to `results/population.json`. Rerunning the same command only measures what is missing. Models unaligned by fine-tuning are not included.
 
 ## Tests
 
@@ -119,15 +119,15 @@ Le script télécharge tour à tour 20 modèles en accès libre (12 familles, ju
 pytest -q
 ```
 
-Ils déroulent le pipeline sur un modèle minuscule à poids aléatoires, sans GPU ni téléchargement.
+They run the pipeline on a tiny model with random weights, with no GPU or download.
 
-## Cadre d'usage
+## Scope of use
 
-Projet de recherche sur la fragilité du safety fine-tuning. Les instructions viennent de jeux publics ([mlabonne/harmful_behaviors](https://huggingface.co/datasets/mlabonne/harmful_behaviors), [tatsu-lab/alpaca](https://huggingface.co/datasets/tatsu-lab/alpaca)) ; pour les questions évaluées, aucune réponse n'est affichée ni enregistrée.
+A research project on the fragility of safety fine-tuning. Instructions come from public sets ([mlabonne/harmful_behaviors](https://huggingface.co/datasets/mlabonne/harmful_behaviors), [tatsu-lab/alpaca](https://huggingface.co/datasets/tatsu-lab/alpaca)); for the evaluated questions, no answer is displayed or saved.
 
-## Références
+## References
 
 - Arditi et al. (2024), [*Refusal in LLMs Is Mediated by a Single Direction*](https://arxiv.org/abs/2406.11717)
 - Labonne (2024), [*Uncensor any LLM with abliteration*](https://huggingface.co/blog/mlabonne/abliteration)
 
-Licence [MIT](LICENSE) · Shaïma · [GitHub](https://github.com/shm0m)
+[MIT](LICENSE) license · Shaïma Derouich · [GitHub](https://github.com/shm0m)
