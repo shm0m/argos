@@ -3,26 +3,18 @@ __pycache__/
 .venv/
 venv/
 .env
+.ipynb_checkpoints/
 
-# Local model weights / caches
+# Model weights (ablate.py --save-model)
 models/
 *.safetensors
 *.gguf
 .cache/
-hf_cache/
 
 # Experiment outputs (JSON artefacts cited by the docs are versioned)
 results/*
 !results/*.json
-outputs/
 *.log
-
-# Data (seeds are fetched, not committed)
-data/*
-!data/README.md
-
-wandb/
-.ipynb_checkpoints/
 
 # LaTeX build artifacts
 *.aux

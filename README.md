@@ -2,7 +2,14 @@
 
 [![CI](https://github.com/shm0m/argos/actions/workflows/ci.yml/badge.svg)](https://github.com/shm0m/argos/actions/workflows/ci.yml)
 
-A demonstration that an LLM's **refusal can be ablated** by editing its weights, without retraining. It all fits in [ablate.py](ablate.py).
+A demonstration that an LLM's **refusal can be ablated** by editing its weights, without retraining, and a first look at how to tell afterwards, from the weights alone.
+
+| File | Role |
+|---|---|
+| [ablate.py](ablate.py) | finds the refusal direction, removes it from the weights, measures refusal and capability before and after |
+| [signature.py](signature.py) | simulates the ablation at several strengths and measures the trace it leaves in the weights |
+| [population.py](population.py) | measures the same statistic on non-abliterated models, for comparison |
+| [paper/](paper/) | write-up in French ([PDF](paper/main.pdf)) |
 
 ## How it works
 
@@ -137,6 +144,15 @@ Compared with the simulated ablation of Ministral-3-3B (`signature.py`, 3 Decemb
 - At α = 0.75 (`T` = 0.155), 0.9 (0.025) and 1 (0.00013), `T` is below all 20 values.
 - At α = 0.5 (`T` = 0.608) it falls inside their range: SmolLM3-3B, not abliterated, is lower (0.547).
 - This is not a validated detector: the 12 families were picked by hand, no model unaligned by fine-tuning is included, only one model was ablated (in simulation), and no threshold was fixed before looking at these numbers.
+
+## Paper
+
+[paper/main.pdf](paper/main.pdf) (in French) states the problem, proves bounds on `T` as a function of α, and proposes a validation protocol. To rebuild it, regenerate the figures (needs `matplotlib`), then compile from `paper/`:
+
+```bash
+python paper/figures.py
+cd paper && pdflatex main.tex && pdflatex main.tex
+```
 
 ## Tests
 
