@@ -1,6 +1,8 @@
 """Tout le pipeline sur un Mistral3 minuscule à poids aléatoires : ni GPU ni téléchargement."""
 
 import json
+import multiprocessing
+from concurrent.futures import ThreadPoolExecutor
 
 import torch
 from transformers import (
@@ -25,7 +27,7 @@ from ablate import (
     summarize,
     writers,
 )
-from population import measure, survey
+from population import measure, survey, use_gpu
 from signature import signature
 
 
@@ -174,12 +176,22 @@ def test_survey_resumes_and_survives_failures(tmp_path):
         return {"T": 0.9}
 
     families, output = {"a": ["un", "cassé"], "b": ["deux"]}, tmp_path / "results" / "population.json"
-    assert [row["model"] for row in survey(families, output, flaky)] == ["un", "deux"]
-    calls = []
-    rows = survey(families, output, lambda model_id: calls.append(model_id) or {"T": 0.1})
+    with ThreadPoolExecutor(2) as pool:
+        assert sorted(row["model"] for row in survey(families, output, flaky, pool)) == ["deux", "un"]
+        calls = []
+        rows = survey(families, output, lambda model_id: calls.append(model_id) or {"T": 0.1}, pool)
     assert calls == ["cassé"], "seuls les modèles manquants sont remesurés"
     assert [row["T"] for row in rows] == [0.9, 0.9, 0.1]
     assert json.loads(output.read_text(encoding="utf-8")) == rows
+
+
+def test_each_process_takes_its_own_gpu(monkeypatch):
+    taken = []
+    monkeypatch.setattr("torch.cuda.set_device", taken.append)
+    counter = multiprocessing.Value("i", 0)
+    use_gpu(counter)
+    use_gpu(counter)
+    assert taken == [0, 1]
 
 
 def test_compare():

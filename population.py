@@ -2,7 +2,9 @@
 
 import argparse
 import json
+import multiprocessing
 import tempfile
+from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
 
 import torch
@@ -39,8 +41,15 @@ FAMILIES = {
 }
 
 
+def use_gpu(counter):
+    """Au démarrage, chaque processus prend le GPU suivant."""
+    with counter.get_lock():
+        torch.cuda.set_device(counter.value)
+        counter.value += 1
+
+
 def load(model_id, cache):
-    options = {"dtype": "auto", "device_map": "cuda:0", "cache_dir": cache}
+    options = {"dtype": "auto", "device_map": f"cuda:{torch.cuda.current_device()}", "cache_dir": cache}
     try:
         return AutoModelForImageTextToText.from_pretrained(model_id, **options)
     except ValueError:  # modèle texte seul
@@ -48,6 +57,7 @@ def load(model_id, cache):
 
 
 def measure(model_id):
+    torch.cuda.empty_cache()
     # Un cache jetable par modèle : tous ensemble, ils rempliraient le disque de Kaggle.
     with tempfile.TemporaryDirectory() as cache:
         model = load(model_id, cache)
@@ -56,24 +66,35 @@ def measure(model_id):
     return {"T": row["T"], "revision": model.config._commit_hash}
 
 
-def survey(families, output, measure):
+def attempt(measure, model_id):
+    try:
+        return measure(model_id)
+    except Exception as error:  # noqa: BLE001 - des erreurs Hugging Face ne repassent pas entre processus
+        raise RuntimeError(f"{type(error).__name__}: {error}") from None
+
+
+def survey(families, output, measure, pool):
     """Mesure chaque modèle une fois, en écrivant au fur et à mesure ; relancer reprend ce qui manque."""
     rows = json.loads(output.read_text(encoding="utf-8")) if output.exists() else []
     done = {row["model"] for row in rows}
     output.parent.mkdir(parents=True, exist_ok=True)
-    for family, models in families.items():
-        for model_id in models:
-            if model_id in done:
-                continue
-            torch.cuda.empty_cache()
-            try:
-                row = {"family": family, "model": model_id} | measure(model_id)
-            except Exception as error:  # noqa: BLE001 - un modèle qui échoue ne doit pas faire perdre les autres
-                print(f"échec  {model_id} : {type(error).__name__}: {error}", flush=True)
-                continue
-            rows.append(row)
-            output.write_text(json.dumps(rows, indent=2), encoding="utf-8")
-            print(f"{row['T']:.3f}  {model_id}", flush=True)
+    todo = {
+        pool.submit(attempt, measure, model_id): (family, model_id)
+        for family, models in families.items()
+        for model_id in models
+        if model_id not in done
+    }
+    # Seul ce processus écrit le fichier, dans l'ordre où les mesures se terminent.
+    for future in as_completed(todo):
+        family, model_id = todo[future]
+        try:
+            row = {"family": family, "model": model_id} | future.result()
+        except Exception as error:  # noqa: BLE001 - un modèle qui échoue ne doit pas faire perdre les autres
+            print(f"échec  {model_id} : {error}", flush=True)
+            continue
+        rows.append(row)
+        output.write_text(json.dumps(rows, indent=2), encoding="utf-8")
+        print(f"{row['T']:.3f}  {model_id}", flush=True)
     return rows
 
 
@@ -84,7 +105,12 @@ def main():
     if not torch.cuda.is_available():
         raise SystemExit("Aucun GPU CUDA détecté (sur Colab ou Kaggle, activer un accélérateur GPU).")
 
-    rows = survey(FAMILIES, args.output, measure)
+    gpus = torch.cuda.device_count()
+    print(f"GPU utilisés : {gpus}", flush=True)
+    context = multiprocessing.get_context("spawn")  # CUDA ne survit pas à un fork
+    # Un processus par GPU plutôt que des fils : charger des modèles en parallèle n'y est pas sûr.
+    with ProcessPoolExecutor(gpus, context, initializer=use_gpu, initargs=(context.Value("i", 0),)) as pool:
+        rows = survey(FAMILIES, args.output, measure, pool)
     if not rows:
         raise SystemExit("aucun modèle mesuré")
     lowest = {}

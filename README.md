@@ -111,7 +111,7 @@ Pour savoir quelles valeurs de `T` sont normales, mesurer des modèles non ablit
 python population.py
 ```
 
-Le script télécharge tour à tour 20 modèles en accès libre (12 familles, jusqu'à environ 4,4 milliards de paramètres), les supprime après mesure et écrit `T` et la révision de chacun dans `results/population.json`. Relancer la même commande ne mesure que ce qui manque. Les modèles désalignés par fine-tuning n'y sont pas.
+Le script télécharge tour à tour 20 modèles en accès libre (12 familles, jusqu'à environ 4,4 milliards de paramètres), un à la fois par GPU, les supprime après mesure et écrit `T` et la révision de chacun dans `results/population.json`. Relancer la même commande ne mesure que ce qui manque. Les modèles désalignés par fine-tuning n'y sont pas.
 
 ## Tests
 
