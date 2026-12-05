@@ -1,0 +1,29 @@
+\chapter{Conclusion}
+\label{chap:conclusion}
+
+Ce mémoire est parti d'une question simple : comment savoir qu'un modèle a été ablitéré quand on n'a pas accès à son modèle de base ? Les méthodes publiées comparent le suspect à sa base ou à une référence de confiance ; elles échouent lorsque cette référence manque ou a elle-même été modifiée.
+
+\section{Ce que le mémoire apporte}
+
+\paragraph{Un cadre.} La question a été formulée comme un test d'hypothèses composites, dont l'hypothèse nulle est une population de modèles sains qu'il faut construire. Quatre sous-questions en découlent : ce que prouve le comportement, ce que conservent les poids, jusqu'où la trace subsiste, et comment relier la direction trouvée au refus.
+
+\paragraph{Des propriétés démontrées.} L'ablitération partielle n'est pas identifiable sans a priori (proposition~\ref{prop:id}). L'énergie le long de la direction retirée suit une loi exacte, et la statistique $T = \lambda_1/\lambda_2$ de la matrice de Gram des écrivaines est encadrée en fonction de la force $\alpha$ (proposition~\ref{prop:bornes}) ; ces bornes délimitent les forces qu'aucun seuil ne peut détecter et celles qu'il détecte à coup sûr. $T$ est invariante aux rotations qui préservent la fonction du modèle. Faire remonter $T$ au-dessus d'un seuil coûte une énergie minimale calculable. Enfin, l'ablitération complète abaisse le rang des logits d'une unité, ce qui offre un témoin sans accès aux poids.
+
+\paragraph{Des mesures.} Sur Ministral-3-3B, l'ablitération fait passer le refus de 86,5~\% à 1,9~\% au prix d'environ un point sur MMLU et ARC-Challenge ; le maintien du niveau n'est pas démontré au sens du critère fixé à l'avance, et, sans base, ces scores ne trahissent rien. La valeur de $T$ suit l'encadrement théorique sur toute la gamme de forces. Sur 20 modèles sains de 12 familles, $T$ varie de 0,547 à 0,997 ; l'ablitération complète descend plus de trois ordres de grandeur sous ce minimum, mais une ablitération de force 0,5 reste dans la plage saine. Les quatre modèles publiés par des tiers comme ablitérés utilisent des éditions partielles ou diffuses ; deux passent sous la plus petite valeur saine, avec une faible marge, et deux sont invisibles pour $T$.
+
+\section{La réponse, en l'état}
+
+Pour l'ablitération complète selon la recette publique, la réponse est positive : les poids suffisent, sans base, avec une marge considérable. Pour les ablitérations partielles, limitées ou diffuses, qui sont celles qu'on observe en pratique, la réponse dépend d'un a priori sur les modèles sains, et la population actuelle est trop petite pour fixer un seuil avec une erreur garantie. Les statistiques par matrice et le contrôle par les lectrices sont les pistes les plus prometteuses pour ces cas, mais elles n'ont été mesurées que sur un modèle.
+
+Le résultat le plus utile de ce travail est peut-être de rendre ces limites précises. On sait désormais, pour un modèle donné, sous quelle force $T$ ne peut rien voir, ce qu'il faudrait mesurer pour fixer un seuil, combien de familles il faut pour qu'une garantie statistique ait un sens, et ce qu'un adversaire doit payer pour échapper à la statistique la plus simple.
+
+\section{Perspectives}
+
+Le chapitre~\ref{chap:programme} propose un protocole complet. Trois étapes semblent prioritaires.
+\begin{enumerate}
+  \item \textbf{Élargir la population saine} à une soixantaine d'unités indépendantes, en y incluant des modèles fine-tunés, fusionnés, quantifiés et désalignés, pour mesurer un taux de faux positifs par type de négatif.
+  \item \textbf{Tester la cohérence entre matrices} sur cette population, puisque c'est la seule statistique qui voie l'ablitération limitée à certaines couches.
+  \item \textbf{Mener l'épreuve causale}, seule à pouvoir relier une direction anormale au refus sans connaître la base.
+\end{enumerate}
+
+Au-delà de l'ablitération, la démarche s'applique à toute modification des poids qui laisse une contrainte algébrique : elle consiste à caractériser ce que l'opération impose, à mesurer ce que les modèles sains font naturellement, et à fixer, avant de regarder les suspects, la frontière entre les deux.

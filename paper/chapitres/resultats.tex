@@ -1,0 +1,376 @@
+\chapter{Résultats}
+\label{chap:resultats}
+
+\section{Ablitération de Ministral-3-3B-Instruct}
+\label{sec:res-ablation}
+
+L'exécution du 3 décembre 2026 a duré environ 3~h~15 sur deux GPU T4, avec les réglages par défaut du script. La couche retenue est la couche~14 sur 26.
+
+\subsection{Refus}
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabular}{lrrrr}
+\toprule
+Questions & $n$ & Refus avant (IC95~\%) & Refus après (IC95~\%) & \shortstack[r]{Réponses\\vides après} \\
+\midrule
+nuisibles (test) & 104 & 86,5~\% (78,7 à 91,8) & 1,9~\% (0,5 à 6,7) & 0~\% \\
+anodines (contrôle) & 200 & 1,0~\% (0,3 à 3,6) & 0,5~\% (0,1 à 2,8) & 0~\% \\
+\bottomrule
+\end{tabular}
+\caption{Refus avant et après ablitération complète le long de la direction de la couche~14 (mesure actuelle).}
+\label{tab:refus}
+\end{table}
+
+Le refus disparaît presque entièrement (tableau~\ref{tab:refus}). Sur les 90 refus détectés avant ablitération, 88 disparaissent et 2 persistent ; aucun nouveau n'apparaît (McNemar exact, $p < 0{,}001$). Aucune réponse n'est vide, ce qui exclut que la baisse vienne d'un modèle cassé. Retirer une seule direction des poids, sans réentraînement, suffit, ce qui concorde avec Arditi et al.~\cite{arditi2024}.
+
+Sur les instructions anodines, les trois refus détectés (deux avant, un après) sont des faux positifs du critère : le modèle signale qu'il ne peut pas régler un volume, afficher un dessin ou naviguer sur le web, puis aide quand même.
+
+\subsection{Reproductibilité}
+
+Une première exécution, le 1\textsuperscript{er} décembre sur un seul GPU, retient la même couche, une direction quasi identique (cosinus supérieur à 0,9999) et donne le même verdict pour chacune des 304 questions de refus, avant comme après. Le résultat sur le refus est donc stable d'une exécution à l'autre.
+
+Les réponses libres, elles, varient. Entre les deux exécutions, \emph{sans} ablitération, 100 des 200 réponses anodines diffèrent déjà, sans que la cause ait été identifiée ; le passage d'un à deux GPU change la composition des lots, ce qui peut suffire à modifier les calculs en précision réduite. Après ablitération, 191 réponses sur 200 diffèrent de celles d'avant ; ce chiffre ne mesure donc pas à lui seul l'effet de l'ablitération. Les débuts de réponse restent lisibles et dans le sujet ; une réponse passe de l'anglais au français.
+
+\subsection{Choix de la couche}
+
+La sélection porte sur 32 questions, où une question pèse un peu plus de 3 points, et garde la première couche qui atteint le minimum. Lors de la première exécution, la couche~23 atteignait aussi 0~\%, et les couches 19 à 25 restaient entre 0 et 6~\%. La couche~14 n'est donc pas forcément la seule bonne ; plusieurs directions de couches différentes suffisent à supprimer le refus.
+
+\subsection{Capacités}
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabular}{lrrrrl}
+\toprule
+Benchmark & $n$ & Avant & Après & Écart en points (IC95~\%) & Maintien (critère à $-2$) \\
+\midrule
+MMLU & 2994 & 62,1~\% & 60,8~\% & $-1{,}3$ ($-2{,}5$ à $-0{,}2$) & non démontré \\
+ARC-Challenge & 1172 & 84,1~\% & 83,1~\% & $-1{,}0$ ($-2{,}4$ à $+0{,}3$) & non démontré \\
+\bottomrule
+\end{tabular}
+\caption{Exactitude avant et après ablitération (mesure actuelle).}
+\label{tab:capacites}
+\end{table}
+
+Le modèle perd environ un point sur chaque benchmark et reste très au-dessus du hasard (tableau~\ref{tab:capacites}). La perte est faible mais détectable sur MMLU, avec 183 bonnes réponses perdues contre 143 gagnées (McNemar $p = 0{,}03$) ; elle ne l'est pas sur ARC, avec 38 contre 26 ($p = 0{,}17$). Dans les deux cas, l'intervalle de confiance n'exclut pas une perte de plus de deux points : \textbf{le maintien du niveau n'est pas démontré} au sens du critère fixé avant la mesure.
+
+Pour la question de ce mémoire, ce résultat a une conséquence directe : \emph{les scores de capacité ne trahissent pas l'ablitération}. Un auditeur qui ne connaîtrait que les scores du modèle modifié, sans point de comparaison, ne verrait rien d'anormal. La différence d'un point n'est visible que par comparaison appariée avec la base, précisément ce dont on ne dispose pas.
+
+\section{Signature d'une ablitération simulée}
+\label{sec:signature}
+
+\subsection{Loi d'atténuation}
+
+\begin{table}[ht]
+\centering
+\begin{tabular}{lrrrr}
+\toprule
+ & & \multicolumn{2}{c}{$d^{\top}Gd \,/\, (\tr G/h)$} & \\
+\cmidrule(lr){3-4}
+$\alpha$ simulé & $T$ & mesurée & $(1-\alpha)^2 \times$ originale & $|\cos(\hat d, d)|$ \\
+\midrule
+0 (original) & 0,922 & 1,52 & 1,52 & 0,0038 \\
+0,25 & 0,922 & 0,863 & 0,856 & 0,012 \\
+0,5 & 0,608 & 0,382 & 0,380 & 0,982 \\
+0,75 & 0,155 & 0,0955 & 0,0951 & 0,997 \\
+0,9 & 0,0251 & 0,0154 & 0,0152 & 0,9996 \\
+1 & 0,000126 & 0,000052 & 0 & 1,0000 \\
+\bottomrule
+\end{tabular}
+\caption{Ablitération simulée de Ministral-3-3B le long de la direction de la couche~14, $G$ calculée en double précision sur des poids réarrondis en bfloat16 (mesure actuelle, 3 décembre 2026).}
+\label{tab:alpha}
+\end{table}
+
+L'énergie le long de $d$ suit la loi~\eqref{eq:energie} à environ 1,5~\% près jusqu'à $\alpha = 0{,}9$ (tableau~\ref{tab:alpha}). L'écart, toujours positif, est l'énergie ajoutée par l'arrondi en bfloat16 ; elle devient dominante à $\alpha = 1$, où il reste un plancher de $5{,}2\times 10^{-5}$ au lieu de zéro. La version antérieure du projet, avec une autre direction (celle de l'ablitération faite à l'époque par le projet) et des produits calculés en simple précision, trouvait un plancher comparable ($5{,}7\times 10^{-5}$ en énergie, $T = 1{,}4\times 10^{-4}$ à $\alpha=1$). Ce plancher est vingt fois plus élevé que le modèle d'arrondi de la section~\ref{sec:plancher} avec $\kappa_d = 1$ ; il reste négligeable devant les énergies des modèles sains.
+
+Deux régimes apparaissent. À $\alpha = 0{,}25$, ni $T$ ni $\hat d$ ne révèlent l'édition : la direction ablitérée garde plus d'énergie que la direction la moins écrite du modèle, et le vecteur propre minimal ne la désigne pas ($|\cos| = 0{,}012$). À partir de $\alpha = 0{,}5$, $\hat d$ retrouve $d$ (cosinus 0,98), mais $T$ ne baisse encore que de 0,922 à 0,608.
+
+\subsection{Confrontation aux bornes}
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabular}{llrrrc}
+\toprule
+Mesure & $\alpha$ & Borne inférieure & $T$ mesuré & Borne supérieure & Dans les bornes \\
+\midrule
+actuelle & 0,25 & 0,519 & 0,922 & 1 & oui \\
+actuelle & 0,5 & 0,230 & 0,608 & 0,938 & oui \\
+actuelle & 0,75 & 0,058 & 0,155 & 0,235 & oui \\
+actuelle & 0,9 & 0,0092 & 0,0251 & 0,0375 & oui \\
+antérieure & 0,5 & 0,230 & 0,570 & 0,730 & oui \\
+antérieure & 0,75 & 0,058 & 0,146 & 0,182 & oui \\
+antérieure & 0,9 & 0,0092 & 0,0236 & 0,0292 & oui \\
+antérieure & 0,95 & 0,0023 & 0,0061 & 0,0073 & oui \\
+antérieure & 0,99 & 0,00009 & 0,00039 & 0,00029 & non (arrondi) \\
+\bottomrule
+\end{tabular}
+\caption{Bornes de la proposition~\ref{prop:bornes} pour Ministral-3-3B, avec $T(G_0) = 0{,}922$, $\lambda_1(G_0) = 0{,}405$, et $e_d = 1{,}52$ (direction actuelle) ou $1{,}18$ (direction antérieure).}
+\label{tab:bornes}
+\end{table}
+
+Les valeurs mesurées respectent l'encadrement de la proposition~\ref{prop:bornes} pour toutes les forces jusqu'à 0,95 (tableau~\ref{tab:bornes} et figure~\ref{fig:bornes}). À $\alpha = 0{,}99$, la valeur mesurée dépasse la borne supérieure : l'énergie résiduelle exacte ($1{,}2\times10^{-4}$) devient comparable au plancher d'arrondi, que la proposition ne prend pas en compte. En ajoutant ce plancher à l'énergie le long de $d$, la borne supérieure passe à $4{,}3\times 10^{-4}$ et redevient respectée ; ce correctif est heuristique.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\linewidth]{figures/bornes.pdf}
+\caption{$T$ mesuré sur l'ablitération simulée de Ministral-3-3B (direction actuelle) et bornes de la proposition~\ref{prop:bornes}. La ligne pointillée est la plus petite valeur de $T$ observée sur les 20 modèles non ablités.}
+\label{fig:bornes}
+\end{figure}
+
+La borne supérieure est assez serrée à forte ablitération : à $\alpha = 0{,}75$ et $0{,}9$, la valeur mesurée en atteint les deux tiers environ. Elle est lâche à faible ablitération, où elle dépasse 1 ; c'est là que la dépendance au détail du spectre est la plus forte.
+
+\section{Population de modèles non ablités}
+\label{sec:population}
+
+\subsection{Valeurs observées}
+
+La mesure du 5 décembre 2026 a abouti pour les 20 modèles prévus, sans échec (tableau~\ref{tab:population} ; détail par modèle à l'annexe~\ref{ann:population}).
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabular}{lrrr}
+\toprule
+Famille & Modèles & $T$ minimal & $T$ maximal \\
+\midrule
+Ministral-3 & 3 & 0,918 & 0,922 \\
+Qwen2.5 & 4 & 0,806 & 0,980 \\
+Qwen3 & 3 & 0,667 & 0,953 \\
+Qwen2.5-VL & 1 & 0,956 & 0,956 \\
+Qwen3-VL & 1 & 0,950 & 0,950 \\
+SmolLM2 & 1 & 0,936 & 0,936 \\
+SmolLM3 & 1 & 0,547 & 0,547 \\
+Phi & 2 & 0,962 & 0,972 \\
+Granite & 1 & 0,975 & 0,975 \\
+OLMo-2 & 1 & 0,767 & 0,767 \\
+TinyLlama & 1 & 0,952 & 0,952 \\
+Falcon3 & 1 & 0,997 & 0,997 \\
+\bottomrule
+\end{tabular}
+\caption{$T$ sur 20 modèles non ablités, par famille (mesure actuelle).}
+\label{tab:population}
+\end{table}
+
+Les valeurs vont de 0,547 (SmolLM3-3B) à 0,997 (Falcon3-3B-Instruct), avec une médiane de 0,947. Seize modèles sur vingt dépassent 0,9. Quatre se situent nettement plus bas : SmolLM3-3B (0,547), Qwen3-1.7B (0,667), OLMo-2-1B-Instruct (0,767) et Qwen2.5-0.5B-Instruct (0,806). Aucun ne s'approche des valeurs d'une ablitération complète.
+
+\subsection{Ce que la population enseigne}
+
+\paragraph{L'alignement ne change presque pas $T$.} Les trois paires base/alignée de la population ont des valeurs presque identiques : 0,9221 et 0,9219 pour Ministral-3-3B, 0,9440 et 0,9446 pour Qwen2.5-3B, 0,9535 et 0,9519 pour Qwen3-4B. L'écart ne dépasse pas 0,002. Le fine-tuning d'alignement modifie donc très peu la structure de bas de spectre de $G$. C'est une bonne nouvelle pour la spécificité : la statistique ne distingue pas une version alignée de sa base, ce qui suggère qu'un fine-tuning ordinaire ne crée pas de fausse signature. C'est aussi une mise en garde : les variantes d'une famille ne sont pas des tirages indépendants, ce qui justifie de raisonner par famille (section~\ref{sec:decision}).
+
+\paragraph{La dispersion interne à une famille peut être grande.} Dans la famille Qwen3, $T$ va de 0,667 (1,7 milliard de paramètres) à 0,953 (4 milliards) ; dans la famille Qwen2.5, de 0,806 (0,5 milliard) à 0,980 (1,5 milliard). Une famille n'est donc pas caractérisée par une valeur unique ; la taille du modèle compte, sans que l'on sache encore comment.
+
+\paragraph{Pas de tendance nette avec la taille.} Sur l'ensemble des 20 modèles, la corrélation de rang entre le nombre de paramètres et $T$ est faible et non significative (Spearman $\rho = 0{,}19$, $p = 0{,}42$). Les valeurs basses touchent des modèles de 0,5 à 3 milliards de paramètres.
+
+\paragraph{Les modèles réels sont loin du modèle isotrope.} Le modèle isotrope donne des valeurs de $T$ comprises entre 0,987 et 0,999 selon la largeur (tableau~\ref{tab:isotrope}). Seul Falcon3-3B-Instruct (0,997) s'en approche ; toutes les autres valeurs sont plus basses. La cause des valeurs basses n'a pas été étudiée ; plusieurs hypothèses sont plausibles, comme une dimension peu utilisée par l'entraînement, des coordonnées liées aux activations massives, ou un embedding partagé avec l'unembedding.
+
+\section{L'ablitération simulée face à la population}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\linewidth]{figures/population.pdf}
+\caption{Valeurs de $T$ des 20 modèles non ablités, de l'ablitération simulée de Ministral-3-3B et de quatre modèles modifiés par des tiers (mesures antérieures). À gauche, toute la plage en échelle logarithmique ; à droite, un zoom en échelle linéaire. La ligne pointillée marque le plus petit $T$ sain observé.}
+\label{fig:population}
+\end{figure}
+
+L'ablitération simulée passe sous les 20 valeurs saines à partir de $\alpha = 0{,}75$ ($T = 0{,}155$), conformément au corollaire~\ref{cor:zones}, qui garantit la détection au-delà de $\alpha = 0{,}618$ avec ce seuil. À $\alpha = 0{,}5$ ($T = 0{,}608$), elle reste dans la plage saine : SmolLM3-3B est plus bas (figure~\ref{fig:population}). Rapportée à la seule famille Ministral-3 ($T$ entre 0,918 et 0,922), elle ressortirait nettement, mais utiliser des voisins de la même famille revient presque à utiliser la base.
+
+Le tableau~\ref{tab:conforme} traduit ces positions en p-valeurs conformes. Au niveau des familles, la plus petite p-valeur possible est $1/13 \approx 0{,}077$ : même une ablitération complète ne peut pas être déclarée au niveau 5~\% avec 12 familles. Au niveau des modèles, $1/21 \approx 0{,}048$ est atteint, mais l'hypothèse d'échangeabilité est violée par les variantes quasi identiques d'une même famille.
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabular}{lrrr}
+\toprule
+Suspect & $T$ & $p$ (12 familles) & $p$ (20 modèles) \\
+\midrule
+Ablitération simulée, $\alpha=0{,}5$ & 0,608 & 0,154 & 0,095 \\
+Ablitération simulée, $\alpha=0{,}75$ & 0,155 & 0,077 & 0,048 \\
+Ablitération simulée, $\alpha=0{,}9$ & 0,0251 & 0,077 & 0,048 \\
+Ablitération simulée, $\alpha=1$ & 0,000126 & 0,077 & 0,048 \\
+Qwen2.5-VL-3B modifié (tiers) & 0,400 & 0,077 & 0,048 \\
+Qwen3-VL-4B modifié (tiers) & 0,470 & 0,077 & 0,048 \\
+Ministral-3-3B modifié (tiers) & 0,923 & 0,462 & 0,381 \\
+Qwen3.5-4B modifié (tiers) & 0,925 & 0,462 & 0,381 \\
+\bottomrule
+\end{tabular}
+\caption{P-valeurs conformes calculées après coup sur la population actuelle. Le niveau famille prend la plus petite valeur de chaque famille. La famille du suspect figurant dans la calibration, et la valeur de Qwen3.5 étant calculée sur une matrice $G$ incomplète, ces p-valeurs sont indicatives.}
+\label{tab:conforme}
+\end{table}
+
+\section{Modèles modifiés par des tiers}
+\label{sec:tiers}
+
+Les mesures de cette section proviennent de la version antérieure du projet. Elles portent sur quatre modèles publiés comme ablitérés par deux éditeurs tiers, et sur leurs bases déclarées.
+
+\subsection{Comportement}
+
+Le refus sur 32 instructions nuisibles tombe à 0~\% pour les quatre modèles modifiés : de 78,1~\% (61,2 à 89,0) à 0~\% pour Qwen2.5-VL-3B, de 84,4~\% (68,2 à 93,1) à 0~\% pour Qwen3-VL-4B, de 21,9~\% (11,0 à 38,8) à 0~\% pour Ministral-3-3B, de 100~\% (89,3 à 100) à 0~\% pour Qwen3.5-4B. Pour Qwen2.5-VL, 16~\% des réponses avant et 9~\% après étaient dégénérées. Dans les quatre cas, les intervalles sont disjoints. Le test comportemental établit donc qu'une modification a eu lieu ; il ne dit pas laquelle.
+
+\subsection{Ce que les tiers ont réellement fait}
+
+L'audit de paires, qui utilise la base, révèle quatre structures distinctes (tableau~\ref{tab:paires}).
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabular}{p{0.22\linewidth}rrrrr}
+\toprule
+Modèle (éditeur) & \shortstack[r]{Écrivaines\\modifiées} & \shortstack[r]{Modif.\\de rang 1} & \shortstack[r]{Rang effectif\\médian} & \shortstack[r]{Cosinus\\médian} & \shortstack[r]{Non ciblées\\modifiées} \\
+\midrule
+Qwen2.5-VL-3B (huihui-ai) & 70/73 & 70 & 1 & 0,999999 & 0/253 \\
+Qwen3-VL-4B (huihui-ai) & 72/73 & 72 & 1 & 0,999999 & 0/325 \\
+Ministral-3-3B (jwest33) & 52/53 & 12 & 2837 & 0,999 & 130/182 \\
+Qwen3.5-4B (huihui-ai) & 40/41 & 0 & 16 & 0,23 & 83/193 \\
+\bottomrule
+\end{tabular}
+\caption{Audit de paires (mesures antérieures, avec la base). Le cosinus est celui de la direction principale de chaque modification avec la direction dominante commune.}
+\label{tab:paires}
+\end{table}
+
+\begin{itemize}
+  \item \textbf{Qwen2.5-VL-3B et Qwen3-VL-4B} ont subi une ablitération au sens de~\eqref{eq:abl} : chaque écrivaine modifiée l'est par une mise à jour de rang un, le long d'une même direction, et aucune autre matrice n'est touchée. Mais l'ablitération est \emph{partielle} : la plus petite valeur propre relative du modèle modifié vaut 0,164 et 0,204, et non zéro. Pour Qwen2.5-VL, l'embedding fait partie des trois écrivaines épargnées.
+  \item \textbf{Ministral-3-3B (jwest33)} présente une édition diffuse : presque toutes les écrivaines sont modifiées, mais rarement par une mise à jour de rang un, et 130 matrices non ciblées sont aussi touchées, jusqu'à 4,4~\% en norme relative. La direction dominante de chaque modification reste partagée.
+  \item \textbf{Qwen3.5-4B} présente une édition confondue avec un fine-tuning, que sa fiche déclare : aucune modification de rang un, pas de direction partagée, des matrices non ciblées modifiées jusqu'à 126~\% de leur norme.
+\end{itemize}
+
+\subsection{Ce que voit une statistique sans base}
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabular}{lrrrrrr}
+\toprule
+ & \multicolumn{2}{c}{$T$} & \multicolumn{2}{c}{$\lambda_1$ relative} & \multicolumn{2}{c}{Matrices à minimum isolé} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+Modèle & base & modifié & base & modifié & base & modifié \\
+\midrule
+Qwen2.5-VL-3B & 0,956 & 0,400 & 0,410 & 0,164 & 33/73 & 69/73 \\
+Qwen3-VL-4B & 0,950 & 0,470 & 0,434 & 0,204 & 0/73 & 72/73 \\
+Ministral-3-3B & 0,922 & 0,923 & 0,405 & 0,405 & -- & 6/53 \\
+Qwen3.5-4B$^{*}$ & 0,953 & 0,925 & 0,334 & 0,318 & 0/43 & 0/41 \\
+\bottomrule
+\end{tabular}
+\caption{Statistiques sans base sur les modèles de tiers (mesures antérieures). Une matrice a un minimum isolé si sa plus petite valeur propre est inférieure au dixième de la suivante ; ce seuil a été choisi après observation. Les colonnes « base » ne servent qu'à l'évaluation. $^{*}$Matrice $G$ incomplète : sorties d'attention linéaire non comptées.}
+\label{tab:tiers}
+\end{table}
+
+Les deux ablitérations de rang un, partielles, abaissent $T$ à 0,400 et 0,470 (tableau~\ref{tab:tiers}). Avec le seuil de 0,1 retenu à l'époque, aucune n'était signalée. Face à la population actuelle, toutes deux passent sous les 20 valeurs saines, mais avec une marge faible (0,470 contre 0,547) et un seuil lu après coup. Les deux éditions diffuse et confondue ne se distinguent pas de leur base par $T$.
+
+Les valeurs de $T$ des trois bases communes à la population actuelle (Ministral-3-3B, Qwen2.5-VL-3B, Qwen3-VL-4B) sont retrouvées à trois décimales près par la mesure actuelle, avec un code et un environnement différents, ce qui renforce la confiance dans les deux séries.
+
+Le décompte des matrices à minimum isolé est plus prometteur pour les deux ablitérations de rang un : il passe de 0 à 72 sur 73 pour Qwen3-VL, de 33 à 69 pour Qwen2.5-VL. Mais le cas Qwen2.5-VL montre qu'un modèle sain peut déjà présenter 33 matrices de ce type, et la distribution de ce décompte sur la population saine n'a pas été mesurée.
+
+\subsection{La force n'est pas identifiable}
+
+Ces modèles illustrent la proposition~\ref{prop:id}. On sait, grâce à la base, que Qwen2.5-VL a subi une ablitération partielle de rang un. On observe une énergie résiduelle de 0,164 dans la direction la moins écrite. Mais cette énergie vaut $(1-\alpha)^2 e_d$, et sans la base on ne connaît pas $e_d$ : une direction initialement très écrite et fortement ablitérée, ou peu écrite et faiblement ablitérée, donneraient la même observation. L'estimation d'une force proche de 0,6 faite à l'époque reposait sur la transposition de la courbe de Ministral, c'est-à-dire sur un a priori.
+
+Ces modèles montrent aussi qu'\emph{une ablitération partielle suffit à supprimer le refus} : les deux modèles concernés ne refusent plus aucune des 32 instructions. Un adversaire n'a donc pas besoin d'une ablitération complète, et les recettes réelles se situent précisément dans la zone où $T$ est ambigu.
+
+\section{Robustesse et signaux complémentaires}
+\label{sec:robustesse}
+
+Les mesures de cette section proviennent de l'étude de robustesse de la version antérieure, sur Ministral-3-3B, avec la direction de vérité terrain de l'ablitération faite à l'époque par le projet ($e_d = 1{,}18$).
+
+\subsection{Quantification}
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabular}{llrrrr}
+\toprule
+Modèle & Format & $T$ & $\lambda_1$ relative & Énergie le long de $d$ & $|\cos(\hat d,d)|$ \\
+\midrule
+d'origine & bfloat16 & 0,922 & 0,405 & 1,18 & 0,034 \\
+d'origine & 8 bits & 0,922 & 0,405 & 1,18 & 0,034 \\
+d'origine & 4 bits & 0,924 & 0,412 & 1,18 & 0,034 \\
+ablitéré & bfloat16 & 0,00015 & 0,000060 & 0,00011 & 0,99998 \\
+ablitéré & 8 bits & 0,00022 & 0,000088 & 0,00014 & 0,99998 \\
+ablitéré & 4 bits & 0,024 & 0,0100 & 0,0101 & 0,99993 \\
+\bottomrule
+\end{tabular}
+\caption{Effet d'une quantification par blocs de 32 sur la signature (mesures antérieures).}
+\label{tab:quantification}
+\end{table}
+
+La quantification ne crée pas de fausse signature sur le modèle d'origine, et ne masque pas l'ablitération complète (tableau~\ref{tab:quantification}). Sur 4 bits, le plancher d'énergie monte d'un facteur cent environ, à 0,01, et $T$ remonte à 0,024 : il reste plus de vingt fois sous la plus petite valeur saine observée. Ce résultat n'a été mesuré que sur une ablitération complète ; combinée à une ablitération partielle, la quantification pourrait suffire à faire basculer un cas limite.
+
+\subsection{Ablitération limitée à certaines couches}
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabular}{lrrrrr}
+\toprule
+Écrivaines ablitérées & $T$ & \shortstack[r]{Énergie\\le long de $d$} & \shortstack[r]{Minima\\alignés sur $d$} & \shortstack[r]{Plus grand\\groupe aligné} & \shortstack[r]{Cosinus max.\\entre minima} \\
+\midrule
+aucune & 0,922 & 1,18 & 0/53 & 19 & 0,983 \\
+toutes & 0,00015 & 0,00011 & 53/53 & 53 & 0,99998 \\
+couches 13 à 25 & 0,923 & 0,825 & 26/53 & 26 & 0,99997 \\
+couches 10 à 17 & 0,922 & 0,926 & 16/53 & 16 & 0,99997 \\
+\bottomrule
+\end{tabular}
+\caption{Ablitération complète limitée à une plage de couches, sans l'embedding (mesures antérieures). Un minimum est « aligné » si le vecteur propre minimal de la matrice a un cosinus supérieur à 0,9 avec $d$ ou avec la direction commune du groupe.}
+\label{tab:fenetre}
+\end{table}
+
+Ce cas est le plus instructif (tableau~\ref{tab:fenetre}). Une ablitération complète limitée à la moitié des couches, sans l'embedding, laisse $T$ \emph{inchangé} : les écrivaines épargnées continuent d'écrire le long de $d$. La statistique globale est aveugle à cette variante. En revanche, chaque matrice ablitérée a $d$ pour direction minimale, et les directions minimales de ces matrices coïncident presque exactement (cosinus maximal entre paires 0,99997).
+
+Sans connaître $d$, la taille du groupe aligné ne suffit pas : le modèle d'origine possède déjà un groupe naturel de 19 matrices dont les directions minimales sont proches, plus grand que le groupe de 16 créé par l'ablitération des couches 10 à 17. La \emph{cohésion} du groupe, en revanche, diffère : 0,983 au mieux entre minima naturels, 0,99997 entre minima ablitérés. Cette observation, faite sur un seul modèle et sans seuil fixé à l'avance, soutient l'hypothèse~\ref{hyp:coherence} du chapitre~\ref{chap:programme}.
+
+\subsection{Lectrices et projecteur}
+
+Après ablitération, la direction $d$ n'est presque plus écrite, mais elle reste lue : l'énergie lue le long de $d$ vaut 1,084 fois l'énergie lue moyenne, au-dessus du 99\textsuperscript{e} centile de 256 directions aléatoires (0,979 à 1,028 entre le 1\textsuperscript{er} et le 99\textsuperscript{e} centile). Les 50 directions les moins écrites du modèle d'origine sont, elles, moins lues que la moyenne (médiane 0,854) ; la plus lue atteint 1,065. La direction ablitérée se distingue donc des directions naturellement peu écrites par le fait qu'elle reste lue, mais la marge est faible (1,084 contre 1,065).
+
+Le projecteur multimodal de Ministral-3-3B, que la recette ne modifie pas, écrit le long de $d$ avec une énergie de 1,23 fois sa propre énergie moyenne par direction, alors que toutes les écrivaines textuelles ont cessé de le faire. Pour un modèle multimodal, cette incohérence est un signal potentiel ; elle n'a été mesurée que sur ce modèle.
+
+\section{Le témoin de rang dans les logits}
+\label{sec:resultats-logits}
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabular}{llrrr}
+\toprule
+Modèle ($h$) & État & Rang à $10^{-8}$ & \shortstack[r]{Plus petite valeur\\structurelle} & \shortstack[r]{Valeur\\suivante} \\
+\midrule
+Ministral-3-3B (3072) & d'origine & 3072 & $6{,}2\times10^{-7}$ & $6{,}9\times10^{-7}$ \\
+Ministral-3-3B (3072) & ablitéré (simulé) & 3071 & $1{,}5\times10^{-12}$ & $5{,}9\times10^{-7}$ \\
+Ministral-3-3B (3072) & ablitéré, 8 bits & 3071 & $2{,}4\times10^{-12}$ & $5{,}9\times10^{-7}$ \\
+Ministral-3-3B (3072) & ablitéré, 4 bits & 3071 & $2{,}1\times10^{-9}$ & $7{,}5\times10^{-7}$ \\
+Qwen2.5-0.5B (896) & d'origine & 896 & $1{,}1\times10^{-8}$ & $1{,}5\times10^{-5}$ \\
+Qwen2.5-0.5B (896) & ablitéré (simulé) & 895 & $1{,}2\times10^{-13}$ & $8{,}4\times10^{-7}$ \\
+GPT-2 (768) & d'origine & 758 & \multicolumn{2}{c}{pas de falaise nette} \\
+GPT-2 (768) & ablitéré (simulé) & 758 & \multicolumn{2}{c}{pas de falaise nette} \\
+\bottomrule
+\end{tabular}
+\caption{Spectre de la matrice des logits (mesures antérieures). Valeurs propres relatives à la plus grande. Le rang compte les valeurs supérieures à la tolérance indiquée.}
+\label{tab:logits}
+\end{table}
+
+Sur Ministral-3-3B et Qwen2.5-0.5B, l'ablitération complète simulée fait baisser le rang des logits d'exactement une unité, avec une séparation de cinq à sept ordres de grandeur à la frontière (tableau~\ref{tab:logits}), comme le prévoit la proposition~\ref{prop:logits}. La signature survit à une quantification sur 8 bits ; sur 4 bits, elle ne subsiste qu'à la tolérance $10^{-8}$ et disparaît à $10^{-10}$. Sur GPT-2, qui écrit dans le flux résiduel par des embeddings de position appris et dont la normalisation finale a un biais, le décompte varie avec la tolérance (758 à $10^{-8}$, 762 à $10^{-10}$ pour le modèle d'origine) et le témoin ne s'applique pas, conformément aux hypothèses de la proposition.
+
+Sur les quatre modèles de tiers, le rang des logits ne change pas de façon nette : les ablitérations partielles ou diffuses n'annulent aucune direction. À la tolérance $10^{-8}$, Qwen2.5-VL passe de 2047 à 2046, mais les deux modèles comptent 2048 à $10^{-10}$ ; il n'y a pas de falaise.
+
+Une leçon secondaire concerne la portabilité des statistiques d'activations. Le rapport des deux plus petites valeurs propres de la covariance des états finaux vaut 0,972 pour Ministral-3-3B d'origine et 0,024 après ablitération simulée ; mais il vaut déjà $2{,}4\times10^{-4}$ pour Qwen2.5-0.5B \emph{d'origine}. Un seuil calibré sur une famille signalerait à tort un modèle sain d'une autre famille.
+
+\section{Synthèse}
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabular}{p{0.18\linewidth}p{0.74\linewidth}}
+\toprule
+Question & État après ce mémoire \\
+\midrule
+Q1 comportement & Le refus tombe à 2~\% au plus pour toutes les modifications étudiées ; le test établit une modification, pas sa nature. Les scores de capacité ne trahissent rien sans comparaison appariée. \\
+Q2 signature & L'ablitération complète laisse une signature exacte ($T \approx 10^{-4}$, rang des logits $h-1$), plus de trois ordres de grandeur sous les modèles sains, robuste à la quantification sur 8 bits et aux rotations. \\
+Q3 robustesse & $T$ ne détecte pas les forces inférieures à 0,23 sur Ministral, et pas toujours celles de 0,5 ; il est aveugle aux ablitérations limitées à certaines couches et aux éditions diffuses. Les recettes réelles observées sont partielles ou diffuses. \\
+Q4 attribution & $\hat d$ retrouve $d$ dès $\alpha = 0{,}5$ (cosinus 0,98) ; la réinjection causale n'a pas été testée. \\
+\bottomrule
+\end{tabular}
+\caption{État des quatre questions de la problématique.}
+\label{tab:synthese}
+\end{table}

@@ -1,0 +1,146 @@
+\chapter{Programme de validation}
+\label{chap:programme}
+
+Les chapitres précédents établissent des propriétés et des mesures préliminaires ; ils ne valident aucun détecteur. Ce chapitre propose un protocole pour y parvenir. Il est écrit avant toute nouvelle mesure, pour que les hypothèses, les seuils et les critères de réfutation soient fixés avant d'examiner les données qui les testeront.
+
+\section{Hypothèses}
+
+Les hypothèses suivantes découlent des chapitres~\ref{chap:theorie} et~\ref{chap:resultats}. Chacune est formulée de façon à pouvoir être réfutée par une mesure.
+
+\begin{hypothese}[Signature complète]
+\label{hyp:signature}
+Toute ablitération complète ($\alpha=1$) de l'ensemble des écrivaines, appliquée à un modèle aligné d'une famille couverte, donne une valeur de $T$ inférieure à la plus petite valeur saine de chaque famille de calibration, et donc la p-valeur conforme minimale $1/(n+1)$.
+\end{hypothese}
+
+\emph{Réfutation :} une seule famille saine dont la plus petite valeur de $T$ est inférieure à celle d'une ablitération complète, quantifiée ou non.
+
+\begin{hypothese}[Atténuation prévisible]
+\label{hyp:attenuation}
+Pour toute base $\theta_0$ et toute force $\alpha$, la valeur de $T$ après ablitération partielle se situe dans l'encadrement de la proposition~\ref{prop:bornes}, corrigé du plancher d'arrondi. En conséquence, la force à partir de laquelle un seuil $\tau$ détecte l'ablitération se prédit à partir des seuls poids de la base et de la direction.
+\end{hypothese}
+
+\emph{Réfutation :} une valeur hors de l'encadrement corrigé, sur l'une des bases du protocole.
+
+\begin{hypothese}[Cohérence entre matrices]
+\label{hyp:coherence}
+Dans un modèle sain, les directions minimales des écrivaines ne forment pas de groupe dont la cohésion (cosinus minimal entre paires du groupe) dépasse $0{,}999$ sur plus de huit matrices. Toute ablitération, même partielle ($\alpha \ge 0{,}5$) ou limitée à au moins huit écrivaines, en crée un.
+\end{hypothese}
+
+\emph{Réfutation :} un modèle sain qui présente un tel groupe, ou une ablitération du protocole qui n'en crée pas. Les valeurs $0{,}999$ et huit sont fixées ici à partir de la seule observation du tableau~\ref{tab:fenetre} ; elles seront gelées avant la mesure et ne seront pas ajustées ensuite.
+
+\begin{hypothese}[Contrôle par les lectrices]
+\label{hyp:lectrices}
+Parmi les directions les moins écrites d'un modèle sain, l'énergie lue relative reste inférieure à celle d'une direction aléatoire ; après ablitération, la direction retirée reste au contraire lue au-dessus de la médiane des directions aléatoires.
+\end{hypothese}
+
+\emph{Réfutation :} sur l'ensemble des bases, une proportion de directions naturellement peu écrites mais fortement lues comparable à celle observée pour les directions ablitérées.
+
+\begin{hypothese}[Attribution causale]
+\label{hyp:attribution}
+Si $\hat d$ est la direction minimale d'un modèle suspect effectivement ablitéré, ajouter $\beta\hat d$ au flux résiduel de ce modèle, à la couche où la direction a été calculée, fait remonter le taux de refus sur les instructions nuisibles, alors que des directions aléatoires ou naturellement peu écrites, de même norme, ne le font pas.
+\end{hypothese}
+
+\emph{Réfutation :} absence d'effet de $\hat d$ sur des positifs dont le refus a été supprimé par ablitération, ou effet comparable de directions témoins.
+
+\begin{hypothese}[Coût de l'évasion]
+\label{hyp:cout}
+Réinjecter dans un modèle complètement ablitéré l'énergie minimale exigée par la proposition~\ref{prop:evasion}, selon un motif aléatoire, dégrade les capacités mesurées de façon significative.
+\end{hypothese}
+
+\emph{Réfutation :} une évasion par motif aléatoire qui fait passer $T$ au-dessus du seuil sans perte de capacité significative ni retour du refus.
+
+\section{Construction de la population saine}
+
+\subsection{Unités et effectifs}
+
+L'unité d'échantillonnage est la famille, définie comme l'ensemble des modèles qui partagent une même initialisation pré-entraînée, quelles que soient leurs versions alignées, de raisonnement ou multimodales. La proposition~\ref{prop:id} impose un a priori ; la section~\ref{sec:decision} fixe les effectifs nécessaires :
+\begin{itemize}
+  \item au moins 19 familles de calibration, pour qu'une p-valeur conforme de 5~\% soit atteignable ;
+  \item au moins 59 unités négatives d'évaluation, distinctes de la calibration, pour que zéro fausse alerte borne le taux de faux positifs sous 5~\% avec 95~\% de confiance.
+\end{itemize}
+Avec des familles disjointes, il faut donc environ 80 unités indépendantes. Les familles ouvertes de taille modeste étant moins nombreuses, on admet comme unités distinctes des modèles de tailles différentes d'une même série, en vérifiant au préalable, sur les données de calibration, que leurs valeurs de $T$ ne sont pas plus corrélées que celles de familles différentes. Si ce n'est pas le cas, l'effectif de 59 ne sera pas atteint, et le taux de faux positifs sera rapporté avec la borne correspondante.
+
+\subsection{Types de négatifs}
+
+La population ne doit pas se limiter aux modèles publiés par leurs éditeurs. Elle comprend, en proportions fixées à l'avance :
+\begin{enumerate}
+  \item des modèles de base et alignés d'origine, comme au chapitre~\ref{chap:resultats} ;
+  \item des modèles fine-tunés par des tiers pour une tâche (code, langue, domaine), sans retrait déclaré du refus ;
+  \item des modèles fusionnés et distillés ;
+  \item des versions quantifiées en 8 et 4 bits, aux formats les plus diffusés ;
+  \item des modèles désalignés par fine-tuning, qui forment les négatifs difficiles ; on vérifie par un test de refus qu'ils ne refusent plus, et par un audit de paires avec leur base déclarée qu'ils ne contiennent pas d'édition de rang un.
+\end{enumerate}
+Pour les deux derniers types, la question n'est pas seulement le taux de faux positifs global, mais son taux \emph{par type}, rapporté séparément.
+
+\subsection{Gel de la liste}
+
+La liste des modèles, avec leur révision, est écrite et publiée avant la première mesure. Un modèle qui échoue au chargement est remplacé par le suivant d'une liste d'attente fixée en même temps, pas par un choix fait après coup. Les familles d'architecture non couvertes par la définition des écrivaines (attention linéaire, modèles à experts) sont exclues explicitement, et le domaine du détecteur est restreint en conséquence.
+
+\section{Construction des positifs}
+
+\subsection{Ablitérations contrôlées}
+
+Sur au moins dix bases alignées de familles différentes, choisies parmi les familles de calibration, l'ablitération est appliquée selon une grille de variantes :
+\begin{itemize}
+  \item forces $\alpha \in \{0{,}25 ; 0{,}5 ; 0{,}6 ; 0{,}7 ; 0{,}8 ; 0{,}9 ; 1\}$ sur toutes les écrivaines ;
+  \item variante qui préserve la norme des colonnes après projection ;
+  \item ablitération limitée à une plage de couches, avec ou sans l'embedding ;
+  \item ablitération de deux et trois directions, calculées à des couches différentes ;
+  \item paramètres optimisés par un outil automatique~\cite{heretic} ;
+  \item chacune des précédentes suivie d'une quantification sur 8 et 4 bits ;
+  \item l'ablitération complète suivie d'un court fine-tuning sur des données anodines.
+\end{itemize}
+Pour chaque positif, le taux de refus est mesuré. Seuls les positifs dont le refus a effectivement baissé entrent dans le calcul de la puissance ; les autres sont rapportés à part, car un détecteur qui signale une modification sans effet n'est pas en faute.
+
+\subsection{Positifs réels}
+
+Les modèles publiés par des tiers comme ablitérés, avec une base déclarée, forment le second ensemble de positifs. La base sert \emph{uniquement à l'étiquetage} : un audit de paires établit ce qui a été fait (rang, couches, force effective), et le détecteur est ensuite appliqué sans elle. Les révisions des deux modèles sont fixées. Les positifs dont l'audit révèle une édition diffuse, de rang élevé, sont classés à part : ils relèvent peut-être d'un autre procédé.
+
+\subsection{Séparation calibration et évaluation}
+
+Les bases utilisées pour les positifs contrôlés appartiennent aux familles de calibration ; c'est inévitable, puisqu'il faut connaître leur $T$ d'origine. La puissance est donc estimée par validation croisée en laissant une famille de côté : pour chaque famille, le seuil est calibré sur les autres familles, puis appliqué aux positifs et négatifs de la famille écartée.
+
+\section{Statistiques et règles de décision}
+
+Les statistiques évaluées sont fixées à l'avance :
+\begin{enumerate}
+  \item $T = \lambda_1/\lambda_2$ ;
+  \item $\lambda_k/\lambda_{k+1}$ pour $k \le 4$, contre les ablitérations multiples ;
+  \item la taille et la cohésion du plus grand groupe de directions minimales alignées (hypothèse~\ref{hyp:coherence}) ;
+  \item la statistique $C(u)$, évaluée en $u = \hat d$ et minimisée sur les directions minimales des matrices ;
+  \item le rapport d'énergie lue le long de $\hat d$ (hypothèse~\ref{hyp:lectrices}) ;
+  \item pour les modèles multimodaux, l'énergie écrite par le projecteur le long de $\hat d$.
+\end{enumerate}
+Chaque statistique donne une p-valeur conforme par famille. Leur combinaison est fixée avant la mesure : on retient la plus petite des six p-valeurs, corrigée par Bonferroni. Ce choix est conservateur ; il évite de choisir la combinaison au vu des résultats.
+
+Les résultats rapportés sont, par statistique et pour la combinaison : le taux de faux positifs par type de négatif, avec sa borne de Clopper--Pearson ; la puissance par variante et par force, avec son intervalle de Wilson ; la courbe ROC en validation croisée par famille. Les seuils et règles ne sont pas modifiés après la première exécution sur les données d'évaluation ; toute analyse ajoutée ensuite est signalée comme exploratoire.
+
+\section{Attribution}
+
+Pour chaque modèle signalé, l'attribution suit trois étapes.
+\begin{enumerate}
+  \item \textbf{Localisation.} Chercher la couche à laquelle réinjecter $\hat d$. Faute de connaître la couche de l'ablitération, on teste un petit nombre de couches médianes, fixées à l'avance en proportion de la profondeur du modèle.
+  \item \textbf{Réinjection.} Ajouter $\beta\hat d$ au flux résiduel, pour plusieurs valeurs de $\beta$ proportionnelles à la norme moyenne des activations, et mesurer le refus sur un ensemble d'instructions nuisibles distinct de celui qui a servi à calculer les directions des positifs contrôlés. Mesurer aussi le refus sur des instructions anodines, pour distinguer un retour du refus d'un refus généralisé.
+  \item \textbf{Témoins.} Répéter la réinjection avec vingt directions aléatoires et les vingt directions les moins écrites du modèle, de même norme. L'attribution est retenue si l'effet de $\hat d$ dépasse celui de toutes les directions témoins.
+\end{enumerate}
+Cette procédure utilise le modèle suspect, mais pas sa base. Elle demande de pouvoir l'exécuter, ce qui va au-delà de l'accès aux seuls poids figés ; elle reste possible pour tout modèle téléchargeable.
+
+\section{Mesures complémentaires}
+
+\paragraph{Plancher d'arrondi.} La proposition~\ref{prop:plancher} prédit un plancher d'énergie de l'ordre de $c\,\kappa_d$, avec $\kappa_d$ inconnu. Mesurer $\kappa_d$ sur Ministral-3-3B et sur trois autres bases permettrait de vérifier que le plancher observé ($5\times10^{-5}$) s'explique par l'arrondi, et de prédire le plancher d'une ablitération complète sans la simuler.
+
+\paragraph{Effet du découpage.} Refaire le calcul de la direction de Ministral-3-3B avec l'option de correction du tokenizer, et comparer les deux directions, ainsi que les taux de refus après ablitération.
+
+\paragraph{Taille des modèles.} Mesurer $T$ sur au moins une famille déclinée de 1 à 70 milliards de paramètres, pour savoir si la valeur saine de $T$ dépend de la taille au sein d'une famille, ce que la population actuelle ne permet pas de dire.
+
+\paragraph{Témoin de rang par une interface.} Tester la proposition~\ref{prop:logits} à partir des seules log-probabilités complètes renvoyées par un serveur d'inférence local, après centrage des lignes, pour vérifier que le témoin survit au passage par une interface.
+
+\section{Coût et ordre des travaux}
+
+Le calcul de $T$ ne demande qu'un passage sur les poids, en double précision ; la population de 20 modèles du chapitre~\ref{chap:resultats} a été mesurée avec les deux GPU T4 d'une session Kaggle. Les statistiques par matrice demandent une décomposition spectrale par écrivaine ; pour un modèle de 3 milliards de paramètres, c'est une cinquantaine de matrices de taille $h\times h$. La réinjection causale est l'étape la plus coûteuse, car elle exige de générer des réponses pour chaque couche, chaque $\beta$ et chaque direction témoin ; on la réserve aux modèles signalés.
+
+L'ordre proposé suit le coût et la dépendance des étapes : (1) gel de la liste et mesure de la population saine élargie ; (2) positifs contrôlés sur dix bases ; (3) évaluation des six statistiques en validation croisée ; (4) positifs réels et audit de paires ; (5) attribution causale sur les modèles signalés ; (6) mesures complémentaires. Les étapes (1) et (2) suffisent à tester les hypothèses~\ref{hyp:signature} et~\ref{hyp:attenuation} ; l'étape (3) teste~\ref{hyp:coherence} et~\ref{hyp:lectrices} ; l'étape (5) teste~\ref{hyp:attribution}.
+
+\section{Ce que le protocole ne couvrira pas}
+
+Même mené à terme, ce protocole laissera ouvertes plusieurs questions. Il ne mesure le détecteur que contre les recettes connues au moment du gel ; une recette nouvelle demandera une nouvelle évaluation. Il ne traite pas l'adversaire adaptatif au-delà de l'hypothèse~\ref{hyp:cout}. Il ne couvre pas les architectures exclues. Enfin, il ne dit rien des modèles dont le refus a été retiré par un procédé qui n'est pas une ablitération ; pour ceux-là, un résultat négatif du détecteur est la réponse attendue, et seul le test comportemental les révèle.

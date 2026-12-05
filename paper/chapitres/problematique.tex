@@ -1,0 +1,65 @@
+\chapter{Problématique}
+\label{chap:problematique}
+
+\begin{quote}
+\textbf{Comment savoir qu'un modèle a été ablitéré quand on n'a pas accès à son modèle de base~?}
+\end{quote}
+
+\section{Formulation comme test d'hypothèses}
+
+Il s'agit de décider, à partir des seuls poids $\theta_s$ du modèle suspect, entre deux hypothèses :
+\begin{description}
+  \item[$H_0$ :] $\theta_s$ est tiré de la population des modèles non ablités ;
+  \item[$H_1$ :] $\theta_s$ résulte de~\eqref{eq:abl} appliquée à un modèle aligné $\theta_0$ inconnu, avec une direction $d$ et une force $\alpha$ inconnues.
+\end{description}
+
+Les deux hypothèses sont \emph{composites}. $H_0$ couvre des modèles de familles, de tailles et d'histoires d'entraînement variées, y compris des modèles légitimement modifiés (quantifiés, fine-tunés, fusionnés). $H_1$ couvre toutes les bases alignées, toutes les directions et toutes les forces. Une règle de décision est une fonction $\phi(\theta_s) \in \{0,1\}$ ; son taux de faux positifs est $\sup_{\theta \in H_0} \Pr[\phi(\theta)=1]$, où la probabilité porte sur le tirage du modèle dans la population, et sa puissance est $\Pr[\phi(\theta)=1]$ sous $H_1$.
+
+Formuler ainsi le problème appelle deux remarques.
+
+\paragraph{La population $H_0$ n'est pas donnée.} Il n'existe pas de liste officielle des « modèles sains ». Il faut la construire, en choisissant des familles, des tailles et des types de modifications légitimes. Ce choix détermine directement le taux de faux positifs mesurable : un détecteur calibré sur des modèles alignés peut se tromper sur des modèles de base, sur des modèles fine-tunés ou sur des familles absentes de la calibration.
+
+\paragraph{La frontière entre $H_0$ et $H_1$ est floue.} Un modèle désaligné par fine-tuning ne relève pas de $H_1$ au sens strict, mais il partage avec un modèle ablitéré l'absence de refus. Il constitue le négatif le plus difficile : si le détecteur le signale, il ne détecte pas l'ablitération mais le désalignement. Selon l'usage, ce peut être acceptable ou non ; il faut le savoir.
+
+\section{Quatre questions}
+
+La difficulté centrale est de trouver ce qui peut \emph{remplacer} la base. Quatre questions en découlent.
+
+\subsection*{Q1 -- Le comportement : que prouve à elle seule une absence de refus ?}
+
+L'absence de refus est le symptôme visible de l'ablitération. Elle peut cependant avoir d'autres causes : modèle de base jamais aligné, désalignement par fine-tuning, gabarit de dialogue mal appliqué, critère de refus inadapté à la langue ou au style du modèle. La question est de savoir ce qu'un test comportemental établit, à quel coût en nombre de prompts, et ce qu'il ne peut pas établir.
+
+\subsection*{Q2 -- La signature : que conservent les poids de l'opération ?}
+
+L'ablitération complète impose une contrainte algébrique exacte, $d^{\top} W' = 0$ pour toutes les écrivaines. Les modèles sains n'ont aucune raison connue de partager une telle direction non écrite. La question est de savoir si cette trace est détectable sans connaître $d$, avec quelle statistique, et si des modèles sains peuvent la présenter par hasard.
+
+\subsection*{Q3 -- La robustesse : jusqu'où la trace subsiste-t-elle ?}
+
+La contrainte exacte disparaît dès que $\alpha<1$, que l'embedding est épargné, que la recette se limite à certaines couches, ou que le modèle est quantifié ou fine-tuné après coup. La question est de savoir jusqu'à quelle force et sous quelles variantes la trace reste distinguable de la variabilité naturelle des modèles sains.
+
+\subsection*{Q4 -- L'attribution : la direction trouvée est-elle celle du refus ?}
+
+Une statistique sur les poids peut signaler une direction anormale sans dire ce qu'elle porte. Une direction peu écrite peut avoir une origine bénigne : artefact d'entraînement, dimension inutilisée, conséquence d'une compression. Il faut un moyen de relier la direction trouvée au refus, par exemple en la réinjectant dans les activations du modèle suspect et en observant si le refus revient.
+
+\section{Ce qui tient lieu de base}
+
+Sans $\theta_0$, trois sources d'information restent disponibles.
+\begin{enumerate}
+  \item \textbf{Le modèle lui-même.} Ses écrivaines et ses lectrices, ses couches, son projecteur multimodal le cas échéant. Une anomalie propre aux écrivaines, alors que les lectrices continuent de lire la direction, est plus suspecte qu'une anomalie partagée.
+  \item \textbf{Une population de modèles sains.} La distribution d'une statistique sur des modèles non ablités fournit l'a priori qu'exige la proposition~\ref{prop:id}, et donc un seuil. Sa construction et sa taille gouvernent le taux de faux positifs.
+  \item \textbf{Des interventions sur le modèle suspect.} On peut exécuter le modèle, réinjecter une direction et observer l'effet. Cela répond à Q4 sans base.
+\end{enumerate}
+
+La problématique peut donc se reformuler ainsi : \textbf{quel a priori sur les modèles sains, construit à partir de quels modèles publics, permet de décider avec un taux de faux positifs garanti, et jusqu'à quelle force d'édition~?}
+
+\section{Critères de succès}
+
+Pour qu'une réponse soit utile à un auditeur, il faut au minimum :
+\begin{itemize}
+  \item un taux de faux positifs borné, avec une garantie statistique explicite, sur une population de modèles sains définie à l'avance ;
+  \item une puissance mesurée en fonction de la force $\alpha$ et des variantes de recette, sur des ablitérations contrôlées et sur des modèles réels publiés par des tiers ;
+  \item une validation sur des familles d'architecture absentes de la calibration ;
+  \item un comportement documenté face aux négatifs difficiles, en premier lieu les modèles désalignés par fine-tuning ;
+  \item une procédure d'attribution qui relie la direction détectée au refus.
+\end{itemize}
+Ce mémoire ne remplit aucun de ces critères ; il pose le cadre qui permet de les tester, et le chapitre~\ref{chap:programme} propose un protocole pour y parvenir.

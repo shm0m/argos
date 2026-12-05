@@ -1,0 +1,74 @@
+\chapter{Discussion}
+\label{chap:discussion}
+
+\section{Ce qui est établi}
+
+Trois résultats tiennent indépendamment des limites discutées plus bas.
+
+\paragraph{L'ablitération complète laisse une trace exacte et robuste.} C'est une conséquence algébrique de l'opération (proposition~\ref{prop:energie}), vérifiée numériquement : $T$ tombe de 0,922 à $1{,}3\times10^{-4}$ sur Ministral-3-3B, la direction retrouvée coïncide avec la direction retirée, et le rang des logits baisse d'exactement un. Cette trace survit aux rotations et permutations qui préservent la fonction du modèle (proposition~\ref{prop:invariances}), à la quantification sur 8 bits et, avec une marge réduite, sur 4 bits. Aucun des 20 modèles sains mesurés n'en approche.
+
+\paragraph{L'ablitération partielle n'est pas identifiable sans a priori.} C'est un résultat d'impossibilité (proposition~\ref{prop:id}) : il ne dépend d'aucune mesure. Il fixe le cadre de toute méthode sans base : on ne peut que comparer le suspect à une idée de ce qu'est un modèle sain, et l'erreur commise dépend de la qualité de cette idée.
+
+\paragraph{La statistique $T$ a un domaine de validité calculable.} L'encadrement de la proposition~\ref{prop:bornes} se vérifie sur toutes les forces mesurées jusqu'à 0,95. Pour un modèle et un seuil donnés, il délimite une zone où $T$ ne peut pas détecter l'ablitération, quelle que soit la direction ($\alpha \le 0{,}23$ pour Ministral-3-3B avec le seuil 0,547), et une zone où il la détecte à coup sûr ($\alpha > 0{,}62$ pour la direction de refus mesurée).
+
+\section{Ce qui ne l'est pas}
+
+\paragraph{Aucun détecteur n'est validé.} Le seuil de 0,547 est la plus petite valeur d'une population examinée en même temps que les positifs. Les deux modèles de tiers qui passent dessous le font avec une marge de 0,08 ; une seule famille saine de plus, avec une valeur un peu plus basse que SmolLM3, suffirait à les faire repasser au-dessus. La p-valeur conforme par famille ne descend pas sous 0,077.
+
+\paragraph{La population saine est incomplète.} Elle ne contient que des modèles publiés par leurs éditeurs d'origine. Les modèles fine-tunés par des tiers, fusionnés, distillés ou quantifiés de façon agressive, qui forment l'essentiel des dérivés publiés, n'y figurent pas. Surtout, les modèles désalignés par fine-tuning, négatifs les plus difficiles, sont absents.
+
+\paragraph{L'attribution n'est pas faite.} Le vecteur $\hat d$ retrouve la direction retirée lorsque la force est suffisante, mais rien n'a encore montré qu'en le réinjectant dans les activations du suspect, on fait revenir le refus. Sans cette étape, on peut dire qu'une direction est anormalement peu écrite, pas que c'est celle du refus.
+
+\section{Une réponse provisoire à la problématique}
+
+En l'état, la réponse à la question « comment savoir qu'un modèle a été ablitéré sans sa base ? » se décompose selon la recette employée.
+
+\begin{itemize}
+  \item \textbf{Ablitération complète selon la recette publique.} Les poids suffisent : $T$ et le rang des logits la révèlent avec une marge de plusieurs ordres de grandeur, sans base, et la direction retrouvée peut être soumise à l'épreuve causale. C'est le cas le plus simple, et sans doute encore le plus fréquent parmi les modèles produits par des outils grand public. Le risque de faux positif reste à mesurer sur une population plus large, mais aucun modèle sain observé ne s'approche de ces valeurs.
+  \item \textbf{Ablitération partielle de rang un.} C'est le cas des deux modèles de tiers Qwen. $T$ baisse nettement, mais reste dans une zone où la population saine compte déjà des valeurs comparables. Les statistiques par matrice (minima isolés, cohésion des directions minimales) et le contrôle par les lectrices sont les meilleures pistes ; leur distribution sur des modèles sains reste à mesurer.
+  \item \textbf{Ablitération limitée à certaines couches.} $T$ est aveugle. Seules les statistiques par matrice la voient, au moins sur l'unique exemple simulé.
+  \item \textbf{Édition diffuse ou confondue avec un fine-tuning.} Aucune des statistiques étudiées ne la distingue d'un modèle sain. À ce stade, seule une comparaison avec la base, ou une analyse des activations du type de celle de Messenger~\cite{messenger2026}, peut la caractériser, et rien ne garantit qu'elle relève encore de l'« ablitération » au sens de~\eqref{eq:abl}.
+\end{itemize}
+
+La question n'a donc pas une réponse unique. Une procédure d'audit réaliste serait une cascade : un test comportemental établit qu'une modification a eu lieu ; des statistiques sur les poids, calibrées sur une population saine, indiquent si cette modification a la structure d'une ablitération ; une intervention causale relie la direction trouvée au refus. Chaque étage doit avoir son propre taux d'erreur.
+
+\section{Menaces à la validité}
+
+\subsection{Validité interne}
+
+\begin{itemize}
+  \item \textbf{Un seul modèle contrôlé.} L'ablitération réelle et les forces partielles simulées portent sur Ministral-3-3B. Les bornes de la proposition~\ref{prop:bornes} sont générales, mais la position des zones de détection dépend du modèle.
+  \item \textbf{Simulation contre édition réelle.} Les forces partielles sont simulées par~\eqref{eq:abl} et un réarrondi en bfloat16. Une recette réelle peut différer (coefficients variables par couche, renormalisation, choix des matrices).
+  \item \textbf{Deux versions du code.} Une partie des résultats vient d'une version antérieure du projet, avec un autre code, une autre direction et une autre précision de calcul. La concordance des valeurs de $T$ sur les trois bases communes, à trois décimales, est rassurante, mais les mesures antérieures n'ont pas été refaites.
+  \item \textbf{Direction recalculée.} La direction utilisée par \texttt{signature.py} est recalculée et n'a pas été comparée numériquement à celle de l'exécution d'ablitération.
+  \item \textbf{Découpage du texte.} Lors de l'exécution de \texttt{signature.py}, la bibliothèque a signalé que le tokenizer de Ministral-3-3B utilisait une expression régulière incorrecte, et recommandé une option de correction. L'effet de cet avertissement sur le découpage des prompts du projet n'a pas été vérifié. Il ne concerne pas les mesures de $T$ sur les poids, mais il peut affecter la direction de refus, et donc les mesures de refus et la direction simulée. Avant et après ablitération, le même découpage est utilisé, ce qui limite l'effet sur les comparaisons.
+  \item \textbf{Critère de refus.} La détection par mots-clés peut manquer des refus ou en compter à tort ; trois faux positifs ont été identifiés à la main sur les questions anodines. Les réponses aux questions nuisibles ne sont pas conservées, ce qui empêche de vérifier a posteriori que « non refusé » signifie « réponse utile ».
+  \item \textbf{Seuils lus après coup.} Le seuil de 0,1 de la version antérieure et celui de 0,547 de ce mémoire ont été lus sur les données. Ils n'ont pas valeur de test.
+\end{itemize}
+
+\subsection{Validité externe}
+
+\begin{itemize}
+  \item \textbf{Tailles.} Tous les modèles mesurés ont moins de 4,5 milliards de paramètres. Le comportement de $T$ sur des modèles plus grands, dont la largeur et le nombre d'écrivaines sont plus élevés, est inconnu ; le modèle isotrope suggère que $T$ sain se rapproche de 1 quand $h$ croît, mais les modèles réels s'en écartent fortement.
+  \item \textbf{Familles.} Les 12 familles ont été choisies à la main et sont dominées par Qwen (4 familles sur 12, 9 modèles sur 20). Une famille absente pourrait avoir des valeurs plus basses que SmolLM3.
+  \item \textbf{Architectures.} Les architectures à attention linéaire ou hybride (Qwen3.5) ne sont pas couvertes. Les architectures à embeddings de position appris ou à normalisation avec biais sortent du domaine du témoin de rang.
+  \item \textbf{Modèles de tiers.} Quatre modèles, de deux éditeurs, ne représentent pas la diversité des recettes en circulation.
+\end{itemize}
+
+\subsection{Validité de construit}
+
+La statistique $T$ résume un spectre de plusieurs milliers de valeurs par un seul nombre. Elle ignore la répartition de l'énergie entre matrices, la position des couches et les lectrices. Sa sensibilité aux ablitérations à plusieurs directions est nulle par construction (remarque de la section~\ref{sec:invariances}). Elle mesure une anomalie de structure, pas une ablitération : un modèle sain présentant naturellement une direction presque non écrite serait signalé.
+
+\section{L'adversaire adaptatif}
+
+La proposition~\ref{prop:id} borne l'ambition : un éditeur qui choisit $\alpha<1$ se rapproche de la population saine, et les modèles de tiers montrent qu'une force partielle suffit à supprimer le refus. Contre $T$, l'évasion est donc à la portée de tout adversaire qui connaît le détecteur.
+
+Elle n'est cependant pas gratuite. Les rotations et permutations ne servent à rien (proposition~\ref{prop:invariances}). Réinjecter de l'énergie le long de $d$ coûte au moins $\tau\lambda_1(G_0)$ (proposition~\ref{prop:evasion}), soit environ 22~\% de l'énergie moyenne d'une direction pour Ministral-3-3B ; si cette énergie suit le motif d'origine, c'est une ablitération partielle, détectable par les statistiques par matrice ; si elle est aléatoire, son effet sur le modèle est inconnu. Répartir l'édition sur plusieurs directions déjoue $T$ mais pas une statistique sur $\lambda_k/\lambda_{k+1}$. Un fine-tuning après coup peut tout effacer, au prix d'un entraînement qui, lui, laisse d'autres traces.
+
+L'objectif réaliste n'est donc pas une preuve infalsifiable, mais un tri avec une erreur mesurée contre l'adversaire passif, et une estimation du coût de l'évasion pour l'adversaire adaptatif. Un résultat négatif ne certifie jamais qu'un modèle est intact.
+
+\section{Cadre éthique}
+
+Ce travail porte sur une technique de retrait des protections déjà publiée et largement outillée~\cite{arditi2024,labonne2024,heretic}. Il n'apporte pas de méthode d'attaque nouvelle ; il cherche à rendre l'attaque détectable. Les instructions utilisées viennent de jeux publics. Aucune réponse générée à une instruction nuisible n'est conservée ni reproduite : seuls des indicateurs de refus sont enregistrés. La direction de refus calculée par le projet n'est pas publiée, car elle permettrait de retirer le refus du modèle sans refaire le calcul. Les résultats sur les poids des modèles de tiers ne visent pas leurs éditeurs, dont les fiches revendiquent l'opération.
+
+La rédaction de ce document a été assistée par un modèle de langage. Les valeurs numériques ont été relues dans les fichiers de résultats correspondants ; les travaux cités récents ont été consultés dans leur version en ligne.

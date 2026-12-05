@@ -1,0 +1,72 @@
+\chapter{Travaux connexes}
+\label{chap:etat}
+
+Ce chapitre situe la question parmi cinq ensembles de travaux : la direction de refus et l'ablitération, les attaques par fine-tuning, les détecteurs d'ablitération, l'identification de la provenance d'un modèle, et les transformations qui préservent la fonction d'un modèle. La recherche a été conduite le 3 décembre 2026 ; elle n'est pas exhaustive, et les travaux les plus récents ont été lus dans leur version en ligne sans vérification indépendante de leurs résultats.
+
+\section{La direction de refus et l'ablitération}
+
+Arditi et al.~\cite{arditi2024} montrent, sur treize modèles de dialogue de 1,8 à 72 milliards de paramètres, que le refus est médié par une seule direction du flux résiduel. Retirer cette direction des activations supprime le refus sur les instructions nuisibles ; l'ajouter provoque le refus d'instructions anodines. Les auteurs en tirent une modification des poids, l'orthogonalisation des écrivaines, qui reproduit l'effet de façon permanente sans entraînement. C'est l'opération~\eqref{eq:abl} avec $\alpha=1$.
+
+Labonne~\cite{labonne2024} a popularisé cette recette sous le nom d'\emph{abliteration}, avec un code reproductible. L'outil Heretic~\cite{heretic} automatise le choix des paramètres (couches, coefficients) en optimisant à la fois la baisse du refus et la proximité avec le modèle d'origine ; il produit donc typiquement des éditions partielles et non uniformes. Young~\cite{young2025} compare plusieurs méthodes d'ablitération sur différentes architectures et documente leur effet sur les capacités.
+
+Ces travaux s'inscrivent dans une approche plus large, l'ingénierie des représentations~\cite{zou2023}, qui lit et manipule des concepts sous forme de directions linéaires des activations. L'idée que le flux résiduel est un espace de communication additif, dans lequel chaque couche lit et écrit des directions, est formalisée par Elhage et al.~\cite{elhage2021}. C'est elle qui justifie de distinguer écrivaines et lectrices.
+
+\section{Le retrait du refus par fine-tuning}
+
+Qi et al.~\cite{qi2023} montrent qu'un fine-tuning sur quelques dizaines d'exemples nuisibles, voire sur des données bénignes, suffit à dégrader l'alignement de modèles commerciaux et ouverts. Lermen et al.~\cite{lermen2023} retirent l'essentiel du refus de Llama 2-Chat 70B par un fine-tuning LoRA peu coûteux. Qi et al.~\cite{qi2024} expliquent cette fragilité par le caractère « superficiel » de l'alignement, concentré sur les premiers jetons de la réponse.
+
+Pour notre problème, ces travaux ont deux conséquences. D'une part, un modèle sans refus n'est pas forcément ablitéré : le désalignement par fine-tuning produit le même symptôme sans laisser la même trace algébrique. D'autre part, un fine-tuning \emph{après} ablitération peut effacer la trace de celle-ci. Ces deux cas sont les négatifs et les positifs difficiles du protocole proposé au chapitre~\ref{chap:programme}.
+
+\section{Détecter une ablitération}
+
+\subsection{Avec le modèle de base}
+
+Zhao~\cite{zhao2026} détecte l'ablitération comme une projection des poids de la base : si le suspect s'écrit $(I - dd^{\top})W$ pour une direction commune, la différence avec la base est de rang un et cohérente entre matrices. Selon l'auteur, la méthode sépare 14 ablitérations de 58 autres dérivés de 5 bases ; les seuils sont lus sur les mêmes données. Zhong et Raghunathan~\cite{zhong2025} surveillent des modèles fine-tunés à partir de la différence de poids avec la base, sans supervision. Ces méthodes supposent que la base est connue et authentique.
+
+\subsection{Avec une référence de confiance}
+
+Hurtado~\cite{hurtado2026} combine deux signaux, un écart de refus ancré sur une référence et une énergie de récupération dans les poids, et rapporte une AUROC de 0,95. L'auteur cartographie aussi les échecs de la méthode, dont le cas où la référence déclarée est falsifiée : une référence déjà modifiée fait passer la modification pour l'état d'origine. C'est précisément la situation qui motive ce mémoire.
+
+\subsection{Sans référence}
+
+Messenger~\cite{messenger2026} propose un détecteur à plusieurs niveaux, dont le premier n'utilise que les activations du modèle suspect. Il repère l'effondrement de la séparation entre activations nuisibles et anodines. Selon l'auteur, cet effondrement apparaît aussi après d'autres retraits de l'entraînement de sûreté, et certaines ablitérations qui font tourner la direction sans effondrer la séparation lui échappent. C'est l'approche la plus proche de la nôtre, mais elle opère sur les activations et non sur les poids, et elle ne vise pas à attribuer le retrait à une ablitération plutôt qu'à un fine-tuning.
+
+\section{Provenance et empreintes de modèles}
+
+Une autre ligne de travaux cherche à savoir \emph{de quel modèle} un modèle dérive. Zeng et al.~\cite{zeng2023} construisent, à partir de termes des poids invariants à certaines transformations, une empreinte qui identifie le modèle de base d'un dérivé fine-tuné. Xu et al.~\cite{xu2024} implantent une empreinte par instruction tuning que le propriétaire peut ensuite vérifier ; la méthode exige sa coopération en amont. Gao et al.~\cite{gao2025} testent, à partir des seules sorties, si une interface sert bien le modèle annoncé, en comparant les distributions de complétions à une distribution de référence avec un contrôle explicite de l'erreur.
+
+Ces travaux sont complémentaires du nôtre. Une méthode de provenance pourrait retrouver la famille, voire la base probable, d'un modèle suspect ; on retomberait alors dans le cas avec base, à condition que cette base soit authentique. Notre question porte sur ce qui reste possible lorsque cette étape échoue ou n'est pas digne de confiance.
+
+\section{Transformations qui préservent la fonction}
+
+Plusieurs méthodes de compression exploitent le fait que la fonction d'un transformeur est invariante à certaines transformations de ses poids. SliceGPT~\cite{ashkboos2024slice} applique une transformation orthogonale au flux résiduel, après avoir intégré les gains de normalisation dans les poids adjacents, puis supprime des lignes et des colonnes. QuaRot~\cite{ashkboos2024quarot} fait tourner le flux résiduel pour supprimer les valeurs extrêmes avant une quantification à 4 bits.
+
+Ces invariances intéressent l'audit à deux titres. Elles décrivent des modifications légitimes qu'un détecteur ne doit pas confondre avec une ablitération. Elles sont aussi des outils pour un adversaire qui voudrait déguiser une ablitération. La section~\ref{sec:invariances} montre que la statistique étudiée ici est insensible à ces rotations.
+
+Enfin, plusieurs travaux documentent la forte anisotropie des représentations internes : Dettmers et al.~\cite{dettmers2022} décrivent des dimensions « aberrantes » de très grande amplitude, et Sun et al.~\cite{sun2024} des activations massives, concentrées sur quelques coordonnées, qui jouent le rôle de biais. Cette anisotropie explique en partie pourquoi les modèles réels s'écartent d'un modèle aléatoire isotrope (section~\ref{sec:isotrope}).
+
+\section{Positionnement}
+
+Le tableau~\ref{tab:etat} résume ce que chaque approche suppose connu.
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabular}{p{0.25\linewidth}p{0.27\linewidth}p{0.38\linewidth}}
+\toprule
+Travail & Accès requis & Portée annoncée par les auteurs \\
+\midrule
+Zhao~\cite{zhao2026} & Poids de la base et du suspect & Sépare 14 ablitérations de 58 autres dérivés (5 bases) ; seuils lus sur les mêmes données. \\
+Hurtado~\cite{hurtado2026} & Référence de confiance, activations et poids & AUROC 0,95 ; contournable par une référence falsifiée. \\
+Zhong et Raghunathan~\cite{zhong2025} & Différence de poids avec la base & Surveillance des modèles fine-tunés. \\
+Messenger~\cite{messenger2026}, niveau 1 & Activations du suspect seul & Repère l'effondrement de la séparation ; manque des ablitérations qui font tourner la direction sans l'effondrer. \\
+Zeng et al.~\cite{zeng2023} & Poids du suspect et des candidats & Identifie la base probable d'un dérivé. \\
+Gao et al.~\cite{gao2025} & Sorties et distribution de référence & Teste si une interface sert le modèle annoncé. \\
+Ce mémoire & Poids du suspect et modèles publics sans lien avec lui & Problématique, propriétés de $T$, premières mesures ; pas de détecteur validé. \\
+\bottomrule
+\end{tabular}
+\caption{Travaux voisins et ce qu'ils supposent connu.}
+\label{tab:etat}
+\end{table}
+
+Dans les travaux consultés, nous n'avons pas trouvé de méthode qui, à partir des \emph{seuls poids} du suspect, attribue le retrait du refus à une ablitération avec une erreur mesurée. L'approche la plus proche sans référence~\cite{messenger2026} utilise les activations ; l'approche la plus proche sur les poids~\cite{zhao2026} requiert la base.

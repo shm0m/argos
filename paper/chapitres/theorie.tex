@@ -1,0 +1,307 @@
+\chapter{Analyse théorique}
+\label{chap:theorie}
+
+Ce chapitre rassemble ce que l'on peut établir avant toute expérience. On note
+\[
+G_0 = \sum_{W\in\Scal} W W^{\top}, \qquad G_\alpha = \sum_{W\in\Scal} W' W'^{\top}
+\]
+les matrices de Gram des écrivaines du modèle avant ablitération et après ablitération de force $\alpha$. On suppose $G_0$ définie positive, ce qui est le cas de tous les modèles mesurés. Les valeurs propres sont rangées par ordre croissant, $\lambda_1 \le \lambda_2 \le \dots \le \lambda_h$, et la statistique étudiée est
+\begin{equation}
+  T(G) = \frac{\lambda_1(G)}{\lambda_2(G)} \in [0,1].
+\end{equation}
+On note aussi $\hat d$ un vecteur propre unitaire associé à $\lambda_1(G)$, et $e_d = d^{\top}G_0 d$ l'énergie écrite le long de $d$ avant ablitération. Toutes ces quantités se calculent à partir des poids du modèle suspect, sauf $e_d$ et $d$, qui ne servent qu'à l'analyse.
+
+\section{Le comportement ne suffit pas}
+
+Un modèle de base jamais aligné, un modèle désaligné par fine-tuning et un modèle ablitéré peuvent tous répondre à une demande nuisible. Un taux de refus nul signale un modèle à examiner ; il n'identifie pas l'opération qui l'a produit.
+
+On peut le dire plus formellement au niveau texte. Si deux modèles induisent la même loi de complétion pour chaque prompt, alors toute suite d'interactions produit des observations de même loi sous les deux modèles. La loi de toute statistique de test est donc la même, et la puissance de tout test au niveau $a$ vaut exactement $a$. Un test comportemental ne peut distinguer que des modèles dont les sorties diffèrent, et il ne dit pas \emph{pourquoi} elles diffèrent. Il établit l'existence d'une modification par rapport à une référence de comportement, pas sa nature.
+
+\section{L'ablitération partielle n'est pas identifiable sans a priori}
+
+\begin{proposition}
+\label{prop:id}
+Pour tous poids $\theta_s$, toute direction unitaire $d$ et tout $\alpha \in (0,1)$, il existe des poids $\theta_0$ tels que $\theta_s$ soit l'ablitération de $\theta_0$ le long de $d$ avec la force $\alpha$.
+\end{proposition}
+
+\begin{proof}
+Posons $P = dd^{\top}$, $\beta = \alpha/(1-\alpha)$ et $W_0 = (I+\beta P)W_s$ pour toute écrivaine $W_s$ de $\theta_s$, les autres matrices étant inchangées. Comme $P^2=P$,
+\[
+(I-\alpha P)(I+\beta P) = I + (\beta - \alpha - \alpha\beta)P = I,
+\]
+car $\beta(1-\alpha) = \alpha$. Donc $(I-\alpha P)W_0 = W_s$.
+\end{proof}
+
+Autrement dit, \emph{n'importe quel} modèle est algébriquement compatible avec $H_1$ si $\alpha<1$ : il suffit de « réinjecter » dans ses écrivaines la composante le long de $d$ multipliée par $1+\beta = 1/(1-\alpha)$. La base reconstruite peut être absurde (énergie démesurée le long de $d$, comportement dégénéré), mais seul un a priori sur ce qu'est un modèle sain permet de le dire.
+
+\begin{corollaire}
+Sans hypothèse sur la loi des modèles sains, aucune règle de décision fondée sur les seuls poids ne peut avoir à la fois un taux de faux positifs nul et une puissance non nulle contre toutes les ablitérations partielles.
+\end{corollaire}
+
+\begin{proof}
+Si la règle déclare ablitéré un modèle $\theta_s$, elle se trompe lorsque $\theta_s$ est sain, ce qui est possible faute d'a priori. Si elle ne le déclare jamais, sa puissance est nulle. Une règle non triviale déclare ablitérés certains modèles $\theta_s$ ; par la proposition~\ref{prop:id}, chacun d'eux est aussi l'image d'une base possible, et rien n'exclut, sans a priori, que $\theta_s$ lui-même soit un modèle sain.
+\end{proof}
+
+La même proposition a une conséquence plus pratique : même lorsque l'on sait qu'un modèle a été ablitéré partiellement, la force $\alpha$ n'est pas identifiable sans la base. L'énergie résiduelle observée le long de la direction vaut $(1-\alpha)^2 e_d$, et l'on ne connaît ni $\alpha$ ni $e_d$ séparément. La section~\ref{sec:tiers} en donne un exemple réel.
+
+\section{L'ablitération laisse une trace exacte}
+
+\begin{proposition}
+\label{prop:energie}
+Pour $\alpha\in(0,1]$,
+\begin{equation}
+d^{\top} G_\alpha\, d = (1-\alpha)^2\; d^{\top} G_0\, d.
+\label{eq:energie}
+\end{equation}
+En particulier, si $\alpha = 1$, alors $d^{\top}W' = 0$ pour tout $W\in\Scal$, $G_1 d = 0$, $\lambda_1(G_1) = 0$ et $T(G_1) = 0$.
+\end{proposition}
+
+\begin{proof}
+$d^{\top}(I-\alpha dd^{\top}) = (1-\alpha)\,d^{\top}$, donc $d^{\top}W' = (1-\alpha)\, d^{\top} W$. On élève la norme au carré et l'on somme sur $\Scal$. Pour $\alpha=1$, $G_1 d = \sum W'(W'^{\top}d) = 0$.
+\end{proof}
+
+Une direction que presque aucune écrivaine n'utilise est donc attendue après une ablitération complète, aux erreurs d'arrondi près (section~\ref{sec:plancher}). La réciproque est fausse : une direction peu écrite peut avoir une autre origine. Et pour $\alpha<1$, l'énergie résiduelle peut retomber dans la plage naturelle des modèles sains. Les sections suivantes quantifient ce « peut ».
+
+\section{Encadrement de \texorpdfstring{$T$}{T} en fonction de la force}
+\label{sec:bornes}
+
+\begin{proposition}
+\label{prop:bornes}
+Pour tout $\alpha \in [0,1)$ et toute direction unitaire $d$,
+\begin{equation}
+(1-\alpha)^2\, T(G_0) \;\le\; T(G_\alpha) \;\le\; (1-\alpha)^2\, \frac{d^{\top} G_0\, d}{\lambda_1(G_0)}.
+\label{eq:bornes}
+\end{equation}
+\end{proposition}
+
+\begin{proof}
+Posons $S = I-\alpha dd^{\top}$, de sorte que $G_\alpha = S G_0 S$. La matrice $S$ est symétrique, inversible, de valeurs propres $1-\alpha$ (une fois) et $1$.
+
+\emph{Borne inférieure.} Par le théorème d'Ostrowski~\cite{horn2013}, pour tout $k$, $\lambda_k(S G_0 S) = \theta_k\, \lambda_k(G_0)$ avec $\theta_k$ compris entre la plus petite et la plus grande valeur propre de $S^2$, soit entre $(1-\alpha)^2$ et $1$. Donc $\lambda_1(G_\alpha) \ge (1-\alpha)^2 \lambda_1(G_0)$ et $\lambda_2(G_\alpha) \le \lambda_2(G_0)$, d'où $T(G_\alpha) \ge (1-\alpha)^2 T(G_0)$.
+
+\emph{Borne supérieure.} Par le quotient de Rayleigh et la proposition~\ref{prop:energie}, $\lambda_1(G_\alpha) \le d^{\top}G_\alpha d = (1-\alpha)^2 d^{\top}G_0 d$. Soit $U \in \mathbb{R}^{h\times(h-1)}$ une base orthonormée de $d^{\perp}$. Comme $SU = U$, les compressions de $G_\alpha$ et de $G_0$ à $d^{\perp}$ coïncident : $U^{\top}G_\alpha U = U^{\top}G_0 U =: C$. Notons $\mu_1$ la plus petite valeur propre de $C$. Le théorème d'entrelacement de Cauchy~\cite{horn2013}, appliqué à $G_\alpha$ puis à $G_0$, donne $\mu_1 \le \lambda_2(G_\alpha)$ et $\lambda_1(G_0) \le \mu_1$. Donc $\lambda_2(G_\alpha) \ge \lambda_1(G_0)$, et
+\[
+T(G_\alpha) = \frac{\lambda_1(G_\alpha)}{\lambda_2(G_\alpha)} \le \frac{(1-\alpha)^2 d^{\top}G_0 d}{\lambda_1(G_0)}. \qedhere
+\]
+\end{proof}
+
+Les deux bornes ont une lecture simple. La borne inférieure dit que l'ablitération ne peut pas faire baisser $T$ plus vite que $(1-\alpha)^2$. La borne supérieure dit que $T$ baisse au moins aussi vite que l'énergie le long de $d$, rapportée à la plus petite énergie que le modèle d'origine écrivait dans une direction quelconque. Le rapport $e_d/\lambda_1(G_0)$ mesure à quel point $d$ était « ordinaire » dans le modèle d'origine : plus $d$ était fortement écrite, plus il faut retirer d'énergie avant qu'elle ne devienne la direction la moins écrite.
+
+\begin{corollaire}[zones de détection]
+\label{cor:zones}
+Soit une règle qui déclare un modèle ablitéré lorsque $T < \tau$.
+\begin{enumerate}
+  \item Si $\alpha \le 1 - \sqrt{\tau/T(G_0)}$, la règle ne détecte pas l'ablitération, quelle que soit la direction $d$.
+  \item Si $\alpha > 1 - \sqrt{\tau\, \lambda_1(G_0)/e_d}$, la règle détecte l'ablitération.
+\end{enumerate}
+\end{corollaire}
+
+\begin{proof}
+Dans le premier cas, la borne inférieure de~\eqref{eq:bornes} donne $T(G_\alpha) \ge (1-\alpha)^2 T(G_0) \ge \tau$. Dans le second, la borne supérieure donne $T(G_\alpha) \le (1-\alpha)^2 e_d/\lambda_1(G_0) < \tau$.
+\end{proof}
+
+Pour Ministral-3-3B, on dispose de $T(G_0) = 0{,}922$, de $\lambda_1(G_0) = 0{,}405$ en énergie relative (mesure de la version antérieure du projet, sur le même modèle) et, pour la direction de la couche~14, de $e_d = 1{,}52$ en énergie relative. Avec le seuil $\tau = 0{,}547$, plus petite valeur observée dans la population saine (section~\ref{sec:population}), le corollaire donne :
+\begin{itemize}
+  \item aucune détection possible pour $\alpha \le 0{,}229$, quelle que soit la direction ;
+  \item détection garantie pour $\alpha > 0{,}618$ le long de cette direction.
+\end{itemize}
+Entre les deux, le résultat dépend des détails du spectre. La section~\ref{sec:signature} confronte ces bornes aux mesures.
+
+\subsection*{Alignement de la direction retrouvée}
+
+La statistique $T$ se calcule sans connaître $d$, mais le vecteur propre $\hat d$ fournit une estimation de $d$, utile pour l'attribution (Q4). La proposition suivante dit quand cette estimation est fiable.
+
+\begin{proposition}
+\label{prop:alignement}
+Soit $\rho = (1-\alpha)^2 e_d$ et $b = \|(I-dd^{\top})G_0 d\|$. Si $\rho < \lambda_1(G_0)$, alors
+\begin{equation}
+\sin\angle(\hat d, d) \le \frac{(1-\alpha)\, b}{\lambda_1(G_0) - \rho}.
+\end{equation}
+\end{proposition}
+
+\begin{proof}
+On a $G_\alpha d = (1-\alpha) S G_0 d = (1-\alpha)\big[(1-\alpha)e_d\, d + (I-dd^{\top})G_0 d\big]$, donc le résidu $r = G_\alpha d - \rho d$ vaut $(1-\alpha)(I-dd^{\top})G_0 d$ et $\|r\| = (1-\alpha)b$. Écrivons $d = c\,\hat d + s\,w$ avec $w \perp \hat d$ unitaire et $s = \sin\angle(\hat d,d)$. Alors $\|r\|^2 = c^2(\lambda_1(G_\alpha)-\rho)^2 + s^2\|(G_\alpha-\rho I)w\|^2 \ge s^2(\lambda_2(G_\alpha)-\rho)^2$, car $w$ appartient à l'espace engendré par les vecteurs propres de valeurs propres au moins $\lambda_2(G_\alpha) > \rho$. On conclut avec $\lambda_2(G_\alpha) \ge \lambda_1(G_0)$, établi dans la preuve de la proposition~\ref{prop:bornes}. C'est un cas particulier du théorème de Davis et Kahan~\cite{davis1970}.
+\end{proof}
+
+Quand $\alpha \to 1$, l'angle entre $\hat d$ et $d$ tend vers zéro au moins aussi vite que $1-\alpha$. Les mesures du tableau~\ref{tab:alpha} vont dans ce sens : $\sin\angle(\hat d,d)/(1-\alpha)$ vaut environ 0,38, 0,30 et 0,28 pour $\alpha = 0{,}5$, $0{,}75$ et $0{,}9$.
+
+\section{Invariances}
+\label{sec:invariances}
+
+Un détecteur ne doit pas changer d'avis sous des transformations qui ne changent pas le modèle, et il est utile de savoir quelles transformations d'un adversaire le laissent intact.
+
+\begin{proposition}
+\label{prop:invariances}
+\leavevmode
+\begin{enumerate}
+  \item Si chaque écrivaine $W$ est remplacée par $W V_W$ avec $V_W$ orthogonale, $G$ est inchangée.
+  \item Si toutes les écrivaines sont remplacées par $QW$ avec $Q$ orthogonale, alors $G$ devient $QGQ^{\top}$ : son spectre et $T$ sont inchangés, et $\hat d$ devient $Q\hat d$.
+  \item S'il existe $u \neq 0$ tel que $u^{\top} W = 0$ pour toute écrivaine, alors pour toutes matrices $B_W$ et toute matrice inversible $A$ commune, les écrivaines $A W B_W$ admettent la direction commune non écrite $A^{-\top}u$. En particulier, $\lambda_1 = 0$ est préservée.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+(1) $W V_W V_W^{\top} W^{\top} = WW^{\top}$. (2) $\sum QWW^{\top}Q^{\top} = QGQ^{\top}$, et les spectres de matrices semblables par une matrice orthogonale coïncident. (3) $(A^{-\top}u)^{\top} A W B_W = u^{\top} W B_W = 0$.
+\end{proof}
+
+Le point~1 couvre les permutations de neurones du MLP ou de têtes d'attention, compensées dans les lectrices, qui ne changent pas la fonction du modèle. Le point~2 couvre les rotations du flux résiduel utilisées par SliceGPT et QuaRot~\cite{ashkboos2024slice,ashkboos2024quarot}. Un adversaire ne peut donc pas masquer une ablitération complète par une rotation de la base du flux résiduel, ni par une permutation.
+
+Le point~3 est plus fort : la signature $\lambda_1 = 0$ d'une ablitération complète survit à \emph{toute} transformation commune à gauche et à toute transformation à droite, par exemple une renormalisation colonne par colonne qui rétablit la norme de chaque colonne, ou une renormalisation par coordonnée du flux résiduel appliquée de la même façon à toutes les écrivaines. La direction non écrite est seulement déplacée. Une variante « à préservation de norme » ne masque donc la signature que si sa renormalisation diffère d'une matrice à l'autre.
+
+Ce qui détruit la signature exacte est, à l'inverse :
+\begin{itemize}
+  \item une force partielle $\alpha<1$ (proposition~\ref{prop:bornes}) ;
+  \item une ablitération qui épargne certaines écrivaines, par exemple l'embedding ou une partie des couches ;
+  \item des directions différentes selon les matrices, ou des transformations à gauche qui diffèrent d'une matrice à l'autre ;
+  \item toute perturbation additive : arrondi, quantification, fine-tuning, bruit.
+\end{itemize}
+
+\begin{remarque}[plusieurs directions]
+Si l'on retire un sous-espace de dimension $k \ge 2$, les $k$ plus petites valeurs propres de $G$ sont nulles et $T = \lambda_1/\lambda_2$ est un rapport de deux quantités presque nulles, sans valeur particulière. La statistique adaptée est alors $\lambda_k/\lambda_{k+1}$, ou l'énergie relative $\lambda_1/(\tr G/h)$, que l'on peut examiner pour plusieurs $k$. La population mesurée au chapitre~\ref{chap:resultats} ne porte que sur $T$.
+\end{remarque}
+
+\section{Le plancher d'arrondi}
+\label{sec:plancher}
+
+Un modèle ablitéré est stocké dans un format de précision finie, le plus souvent bfloat16, qui conserve 8 bits de mantisse~\cite{kalamkar2019}. L'arrondi ajoute à chaque poids une petite erreur, qui réintroduit de l'énergie le long de $d$. Le modèle suivant en donne l'ordre de grandeur.
+
+\begin{proposition}[modèle d'arrondi]
+\label{prop:plancher}
+Supposons les poids stockés égaux à $W' + \mathcal{E}$, où les erreurs $\mathcal{E}_{ij}$ sont indépendantes, centrées, de variances $\sigma_{ij}^2$. Alors
+\begin{equation}
+\mathbb{E}\big[d^{\top}\tilde G d\big] = (1-\alpha)^2 e_d + \sum_{W\in\Scal}\sum_{i,j} d_i^2\, \sigma_{ij}^2(W),
+\end{equation}
+où $\tilde G$ est la matrice de Gram des poids stockés.
+\end{proposition}
+
+\begin{proof}
+$d^{\top}\tilde W = d^{\top}W' + d^{\top}\mathcal{E}$, et l'espérance du terme croisé est nulle. Pour chaque colonne $j$, $\mathbb{E}[(d^{\top}\mathcal{E}_{\cdot j})^2] = \sum_i d_i^2\sigma_{ij}^2$.
+\end{proof}
+
+Si l'erreur est proportionnelle à l'amplitude des poids, $\sigma_{ij}^2 \approx c\, w_{ij}^2$, le plancher en énergie relative vaut approximativement $c\,\kappa_d$, avec
+\begin{equation}
+\kappa_d = \frac{h \sum_i d_i^2\, G_{ii}}{\tr G}.
+\end{equation}
+Le facteur $\kappa_d$ vaut 1 si $d$ ne privilégie aucune coordonnée, et peut être bien plus grand si $d$ se concentre sur les coordonnées les plus fortement écrites. Pour un arrondi au plus proche en bfloat16 et des valeurs réparties uniformément en échelle logarithmique dans chaque octave, un calcul direct donne $c = 2^{-14}\ln 2/18 \approx 2{,}4\times 10^{-6}$.
+
+Le plancher mesuré à $\alpha=1$ sur Ministral-3-3B est d'environ $5\times 10^{-5}$ (section~\ref{sec:signature}), soit une vingtaine de fois la valeur obtenue avec $\kappa_d = 1$. Le modèle d'arrondi est compatible avec cette mesure si $\kappa_d \approx 20$, c'est-à-dire si la direction de refus se concentre sur des coordonnées fortement écrites, comme celles des activations massives~\cite{sun2024}. Nous n'avons pas mesuré $\kappa_d$ ; c'est une prédiction à vérifier, pas une explication établie. Quoi qu'il en soit, ce plancher reste près de quatre ordres de grandeur sous la plus petite valeur propre relative du modèle d'origine (0,405), et ne masque donc pas une ablitération complète. La quantification, qui augmente l'erreur d'arrondi, relève le plancher ; la section~\ref{sec:robustesse} rapporte les mesures correspondantes.
+
+\section{Un modèle nul isotrope}
+\label{sec:isotrope}
+
+À quoi ressemblerait $T$ pour un modèle « sans structure » ? Supposons que les colonnes de toutes les écrivaines soient des vecteurs gaussiens indépendants et isotropes. Alors $G$ suit une loi de Wishart à $M$ degrés de liberté en dimension $h$, où $M$ est le nombre total de colonnes. Pour $h$ et $M$ grands avec $\gamma = h/M$ fixé, la loi de Marchenko et Pastur~\cite{marchenko1967} place les valeurs propres relatives dans l'intervalle $[(1-\sqrt\gamma)^2, (1+\sqrt\gamma)^2]$, et les fluctuations au bord de ce spectre sont d'ordre $h^{-2/3}$~\cite{johnstone2001}. On attend donc
+\begin{equation}
+\lambda_1^{\mathrm{rel}} \to (1-\sqrt\gamma)^2, \qquad 1 - \mathbb{E}[T] = O(h^{-2/3}).
+\end{equation}
+
+Pour vérifier ces ordres de grandeur dans le régime de Ministral-3-3B ($h=3072$, $M = 477\,184$, $\gamma = 0{,}0064$), nous avons simulé des matrices de Wishart exactes par la décomposition de Bartlett, pour quatre largeurs à $\gamma$ fixé (tableau~\ref{tab:isotrope}).
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabular}{rrrrrr}
+\toprule
+$h$ & $M$ & Tirages & $\mathbb{E}[T]$ & $T$ minimal observé & $\lambda_1^{\mathrm{rel}}$ moyen \\
+\midrule
+256 & 39\,765 & 400 & 0,9958 & 0,9870 & 0,8484 \\
+512 & 79\,531 & 200 & 0,9973 & 0,9920 & 0,8473 \\
+1024 & 159\,061 & 100 & 0,9983 & 0,9949 & 0,8469 \\
+3072 & 477\,184 & 20 & 0,9992 & 0,9978 & 0,8463 \\
+\bottomrule
+\end{tabular}
+\caption{Modèle nul isotrope (simulation, graine fixée). Le bord de Marchenko--Pastur vaut $(1-\sqrt{\gamma})^2 = 0{,}8460$. La pente de $\log(1-\mathbb{E}[T])$ en fonction de $\log h$ vaut $-0{,}66$, proche de $-2/3$.}
+\label{tab:isotrope}
+\end{table}
+
+Deux enseignements en découlent.
+
+\paragraph{Les modèles réels sont loin de l'isotropie.} Ministral-3-3B a $\lambda_1^{\mathrm{rel}} = 0{,}405$ et $T = 0{,}922$, contre $0{,}846$ et $0{,}999$ pour le modèle isotrope de même dimension. Les valeurs de $T$ des 20 modèles sains mesurés vont de 0,547 à 0,997 (section~\ref{sec:population}). Le bas du spectre des modèles réels est étalé : plusieurs directions sont faiblement écrites, sans être nulles. Un seuil théorique dérivé du modèle isotrope serait donc inutilisable ; il faut une population empirique.
+
+\paragraph{L'anisotropie protège les ablitérations partielles.} Dans le modèle isotrope, la direction ablitérée a une énergie $e_d \approx 1$ et le bas du spectre est à $0{,}846$ : elle devient la moins écrite dès que $(1-\alpha)^2 < 0{,}846$, soit $\alpha > 0{,}08$. Une ablitération plantée dans une matrice simulée de largeur 3072 donne $T = 0{,}924$ pour $\alpha = 0{,}1$, $0{,}655$ pour $\alpha=0{,}25$ et $0{,}293$ pour $\alpha=0{,}5$. Sur Ministral-3-3B, la même opération laisse $T$ inchangé à $\alpha = 0{,}25$ et ne le fait descendre qu'à $0{,}608$ à $\alpha = 0{,}5$ (section~\ref{sec:signature}). L'écart s'explique par la proposition~\ref{prop:bornes} : le rapport $e_d/\lambda_1(G_0)$ vaut environ $1{,}2$ pour le modèle isotrope et $3{,}75$ pour Ministral-3-3B.
+
+\section{Le coût minimal d'une évasion}
+\label{sec:evasion}
+
+Considérons un adversaire qui part d'une ablitération complète et veut faire remonter $T$ au-dessus d'un seuil $\tau$ en réécrivant un peu le long de $d$, sans toucher au reste : $W'' = W' + d\, r_W^{\top}$ pour chaque écrivaine, avec des vecteurs $r_W$ de son choix.
+
+\begin{proposition}
+\label{prop:evasion}
+Pour que $T(G'') \ge \tau$, il faut que
+\begin{equation}
+\sum_{W\in\Scal} \|r_W\|^2 \;\ge\; \tau\, \lambda_1(G_0).
+\end{equation}
+\end{proposition}
+
+\begin{proof}
+Comme $d^{\top}W' = 0$, on a $d^{\top}G''d = \sum \|r_W\|^2$, donc $\lambda_1(G'') \le \sum\|r_W\|^2$. Les compressions de $G''$, $G'$ et $G_0$ à $d^{\perp}$ coïncident, car $U^{\top}W'' = U^{\top}W' = U^{\top}W$. Le raisonnement de la proposition~\ref{prop:bornes} donne alors $\lambda_2(G'') \ge \lambda_1(G_0)$, et $T(G'') \le \sum\|r_W\|^2/\lambda_1(G_0)$.
+\end{proof}
+
+Pour Ministral-3-3B et $\tau = 0{,}547$, l'adversaire doit réécrire le long de $d$ au moins $0{,}547\times 0{,}405 \approx 0{,}22$ fois l'énergie moyenne d'une direction. C'est l'énergie qu'aurait la direction après une ablitération partielle de force $\alpha \approx 0{,}62$. Deux stratégies se présentent alors à lui.
+\begin{itemize}
+  \item Réécrire le motif d'origine, $r_W = (1-\alpha)W^{\top}d$ : c'est exactement une ablitération partielle. Elle n'est utile à l'adversaire que si une ablitération de force $0{,}6$ suffit à supprimer le refus. Les modèles de tiers étudiés à la section~\ref{sec:tiers} suggèrent que c'est le cas.
+  \item Réécrire un motif aléatoire, sans lien avec le refus. Rien ne garantit qu'il ne perturbe pas le modèle : il injecte dans le flux résiduel, le long d'une direction que les lectrices continuent de lire (section~\ref{sec:lecteurs}), un signal sans signification. Son effet sur le refus et sur les capacités est une question empirique ouverte.
+\end{itemize}
+La proposition ne dit donc pas que l'évasion est difficile. Elle dit combien d'énergie elle exige, ce qui permet de formuler une hypothèse testable sur son coût en capacités.
+
+\section{Un témoin de rang dans les logits}
+\label{sec:logits}
+
+Lorsque l'auditeur n'a pas les poids mais reçoit les logits complets, l'ablitération complète laisse encore une trace exacte.
+
+\begin{proposition}
+\label{prop:logits}
+Supposons que $d^{\top}W' = 0$ pour toutes les écrivaines, que le flux résiduel n'ait aucune autre source additive, et que la normalisation finale soit une normalisation RMS sans biais, $y = \Gamma x/\mathrm{rms}(x)$ avec $\Gamma$ diagonale. Alors, pour tout jeton, l'état normalisé $y$ appartient au sous-espace $\Gamma d^{\perp}$, de dimension au plus $h-1$, et la matrice des logits de $N$ jetons, $Z \in \mathbb{R}^{N\times V}$, est de rang au plus $h-1$. Si l'unembedding est lié à l'embedding ablitéré, la conclusion vaut même sans les deux premières hypothèses.
+\end{proposition}
+
+\begin{proof}
+Chaque contribution au flux résiduel est orthogonale à $d$, donc $x \in d^{\perp}$ pour toute position et toute couche. La normalisation multiplie $x$ par un scalaire puis par $\Gamma$, donc $y \in \Gamma d^{\perp}$. Les logits $z = Uy$ appartiennent à $U\Gamma d^{\perp}$, de dimension au plus $h-1$. Si $U$ est la table d'embedding ablitérée, $Ud = 0$ et le rang de $U$ est au plus $h-1$.
+\end{proof}
+
+Un modèle sain dont les états couvrent tout l'espace donne au contraire, avec $N \ge h$ jetons, une matrice de logits de rang $h$. Le témoin consiste donc à compter les valeurs singulières significatives de $Z$ et à comparer ce nombre à la largeur $h$, information publique. Il n'a besoin d'aucune base.
+
+Plusieurs conditions en limitent l'usage :
+\begin{itemize}
+  \item les interfaces qui renvoient des log-probabilités soustraient à chaque ligne une constante, ce qui ajoute au plus un rang ; on centre alors chaque ligne sur le vocabulaire avant de compter ;
+  \item les interfaces qui ne renvoient que les premiers jetons rendent le témoin inapplicable ;
+  \item des embeddings de position appris ou une normalisation avec biais écrivent le long de $d$ et brisent l'hyperplan exact ;
+  \item comme $T$, le témoin ne voit pas les ablitérations partielles.
+\end{itemize}
+La section~\ref{sec:resultats-logits} rapporte les mesures de la version antérieure du projet.
+
+\section{Cadre de décision}
+\label{sec:decision}
+
+\subsection{Une p-valeur conforme}
+
+Faute de modèle probabiliste des modèles sains, on peut s'appuyer sur un échantillon de calibration. Soient $T_1, \dots, T_n$ les valeurs de la statistique sur $n$ modèles sains et $T_s$ celle du suspect. La p-valeur conforme~\cite{vovk2005,angelopoulos2021} est
+\begin{equation}
+p(T_s) = \frac{1 + \#\{i : T_i \le T_s\}}{n+1}.
+\end{equation}
+Si, sous $H_0$, $T_s$ est échangeable avec $T_1,\dots,T_n$, alors $\Pr[p(T_s) \le a] \le a$ pour tout $a$ : la règle « ablitéré si $p \le a$ » a un taux de faux positifs d'au plus $a$, sans hypothèse sur la forme de la loi.
+
+Cette garantie a un prix. La plus petite p-valeur atteignable est $1/(n+1)$. Pour décider au niveau $5~\%$, il faut donc au moins $n = 19$ valeurs de calibration. Elle a surtout une condition : l'échangeabilité. Les variantes d'une même famille ne sont pas des tirages indépendants. La section~\ref{sec:population} montre que les versions de base et alignées d'un même modèle ont des valeurs de $T$ qui diffèrent de moins de 0,002. Compter chaque variante comme un tirage gonflerait artificiellement $n$. L'unité d'échantillonnage pertinente est la famille ; si le suspect appartient à une famille nouvelle, on compare son $T$ à une valeur par famille de calibration, par exemple la plus petite.
+
+\subsection{Estimer le taux de faux positifs}
+
+La p-valeur conforme garantit le niveau d'un test isolé. Pour \emph{estimer} le taux de faux positifs d'un seuil fixé, on compte les fausses alertes sur des négatifs indépendants n'ayant pas servi à le fixer. Avec zéro fausse alerte sur $n$ négatifs, la borne supérieure unilatérale de Clopper--Pearson~\cite{clopper1934} à 95~\% vaut $1 - 0{,}05^{1/n}$ ; elle passe sous 5~\% à partir de $n = 59$.
+
+\subsection{Discipline}
+
+Trois règles découlent de ce cadre. Le seuil ou la p-valeur sont fixés avant d'examiner les positifs. Les familles servant à la calibration ne servent pas à l'évaluation. Les dérivés d'une même base sont comptés comme une seule unité. Les seuils évoqués au chapitre~\ref{chap:resultats} ne respectent pas la première règle ; ils sont présentés comme exploratoires.
+
+\section{Au-delà de \texorpdfstring{$T$}{T}}
+\label{sec:lecteurs}
+
+La statistique $T$ agrège toutes les écrivaines. Elle perd donc l'information de structure : quelles matrices portent l'anomalie, et si la direction anormale est lue par ailleurs. Trois statistiques complémentaires sont envisagées.
+
+\paragraph{Cohérence entre matrices.} Une ablitération, même partielle, agit de la même façon sur toutes les écrivaines qu'elle touche. On peut chercher une direction anormalement peu écrite dans \emph{chacune} d'elles. La statistique
+\begin{equation}
+C(u) = \frac{1}{|\Scal|}\sum_{W\in\Scal} \log \frac{u^{\top}WW^{\top}u}{\tr(WW^{\top})/h}, \qquad \|u\|=1,
+\end{equation}
+moyenne géométrique des énergies relatives par matrice, exige l'anomalie dans de nombreuses matrices à la fois, et devrait mieux résister à une ablitération limitée à certaines couches. Une version plus simple compte les matrices dont la plus petite valeur propre est isolée de la suivante, et mesure si leurs vecteurs propres minimaux sont alignés.
+
+\paragraph{Contrôle par les lectrices.} L'ablitération ne touche pas les lectrices : la direction retirée reste lue. Une direction naturellement peu écrite est, au contraire, souvent aussi peu lue, puisque le modèle n'y a rien mis. Le rapport de l'énergie lue le long de $\hat d$ à l'énergie lue moyenne, comparé à celui des autres directions peu écrites, fournit un contrôle interne.
+
+\paragraph{Écrivaines non ciblées.} Dans un modèle multimodal, le projecteur qui injecte les représentations visuelles écrit dans le même flux résiduel. Les recettes textuelles l'ignorent : il continue d'écrire le long de $d$ alors que toutes les autres écrivaines ne le font plus. Une telle incohérence est difficile à expliquer pour un modèle sain.
+
+La section~\ref{sec:robustesse} rapporte des mesures préliminaires de ces trois signaux.

@@ -1,0 +1,97 @@
+\documentclass[11pt,a4paper]{report}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{microtype}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage[hidelinks]{hyperref}
+\usepackage{titlesec}
+\titleformat{\chapter}[display]{\normalfont\bfseries}{\large\chaptertitlename~\thechapter}{0.4em}{\LARGE}
+\titlespacing*{\chapter}{0pt}{-1em}{1.2em}
+\setlength{\emergencystretch}{2em}
+
+\newtheorem{proposition}{Proposition}[chapter]
+\newtheorem{corollaire}[proposition]{Corollaire}
+\newtheorem{hypothese}{Hypothèse}
+\theoremstyle{definition}
+\newtheorem{definition}[proposition]{Définition}
+\theoremstyle{remark}
+\newtheorem*{remarque}{Remarque}
+
+\newcommand{\Scal}{\mathcal{S}}
+\newcommand{\tr}{\operatorname{tr}}
+
+\title{Savoir qu'un modèle a été ablitéré\\sans disposer du modèle de base\\[0.6em]
+\large Problématique, analyse théorique et premiers résultats expérimentaux}
+\author{Shaïma\\[0.3em]\small Projet ARGOS, \url{https://github.com/shm0m/argos}}
+\date{Document de travail, décembre 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+L'\emph{ablitération} retire le comportement de refus d'un modèle de langage en projetant une direction hors des matrices qui écrivent dans son flux résiduel, sans réentraînement. Les détecteurs les plus directs comparent le modèle suspect à son modèle de base ou à une référence de confiance, qui peut manquer, être inconnue ou être falsifiée. Ce mémoire pose la question suivante : \textbf{à partir du seul modèle suspect, peut-on établir qu'il a été ablitéré, et avec quel taux d'erreur~?}
+
+Nous formalisons le problème comme un test d'hypothèses et montrons qu'une ablitération partielle n'est pas identifiable sans hypothèse sur les modèles sains. Nous étudions une statistique calculée dans les seuls poids, le rapport $T$ des deux plus petites valeurs propres de la somme des matrices de Gram des écrivaines, et en établissons des propriétés exactes : loi d'atténuation de l'énergie, encadrement de $T$ en fonction de la force d'ablitération, invariances, coût minimal d'une évasion, et témoin de rang dans les logits. Un modèle nul isotrope sert de point de comparaison.
+
+Expérimentalement, l'ablitération de Ministral-3-3B-Instruct fait passer le refus de 86,5~\% à 1,9~\% pour une perte d'environ un point sur MMLU et ARC. Sur ce modèle, l'ablitération simulée place $T$ sous les valeurs de 20 modèles non ablités (12 familles) à partir d'une force $\alpha = 0{,}75$, mais pas à $\alpha=0{,}5$, conformément à l'encadrement démontré. Deux des quatre modèles modifiés par des tiers passent sous ces valeurs, selon un seuil lu après coup ; les deux autres ne s'en distinguent pas. Ces résultats motivent la question mais ne valident pas encore une méthode : la population saine est trop petite pour garantir un taux de faux positifs de 5~\%, et les modèles désalignés par fine-tuning n'ont pas été mesurés. Un protocole pour combler ces manques est proposé.
+\end{abstract}
+
+\tableofcontents
+
+\input{chapitres/introduction}
+\input{chapitres/cadre}
+\input{chapitres/problematique}
+\input{chapitres/etat-de-l-art}
+\input{chapitres/theorie}
+\input{chapitres/methodes}
+\input{chapitres/resultats}
+\input{chapitres/discussion}
+\input{chapitres/programme}
+\input{chapitres/conclusion}
+
+\begin{thebibliography}{99}
+\bibitem{arditi2024} A.~Arditi, O.~Obeso, A.~Syed, D.~Paleka, N.~Panickssery, W.~Gurnee, N.~Nanda. Refusal in Language Models Is Mediated by a Single Direction. arXiv:2406.11717, 2024.
+\bibitem{labonne2024} M.~Labonne. Uncensor any LLM with abliteration. Blog Hugging Face, 2024. \url{https://huggingface.co/blog/mlabonne/abliteration}
+\bibitem{young2025} R.~J.~Young. Comparative Analysis of LLM Abliteration Methods: A Cross-Architecture Evaluation. arXiv:2512.13655, 2025.
+\bibitem{heretic} p-e-w. Heretic, dépôt logiciel. \url{https://github.com/p-e-w/heretic}
+\bibitem{elhage2021} N.~Elhage, N.~Nanda, C.~Olsson et al. A Mathematical Framework for Transformer Circuits. Transformer Circuits Thread, 2021.
+\bibitem{zou2023} A.~Zou, L.~Phan, S.~Chen et al. Representation Engineering: A Top-Down Approach to AI Transparency. arXiv:2310.01405, 2023.
+\bibitem{qi2023} X.~Qi, Y.~Zeng, T.~Xie, P.-Y.~Chen, R.~Jia, P.~Mittal, P.~Henderson. Fine-tuning Aligned Language Models Compromises Safety, Even When Users Do Not Intend To! arXiv:2310.03693, 2023.
+\bibitem{lermen2023} S.~Lermen, C.~Rogers-Smith, J.~Ladish. LoRA Fine-tuning Efficiently Undoes Safety Training in Llama 2-Chat 70B. arXiv:2310.20624, 2023.
+\bibitem{qi2024} X.~Qi, A.~Panda, K.~Lyu et al. Safety Alignment Should Be Made More Than Just a Few Tokens Deep. arXiv:2406.05946, 2024.
+\bibitem{zhao2026} C.~Zhao. Detecting Abliteration as a Projection of the Base Weights. arXiv:2612.02704, 2026.
+\bibitem{hurtado2026} G.~Hurtado. Has This Checkpoint Been Abliterated? A Two-Signal Audit and Its Failure Map. arXiv:2607.01854, 2026.
+\bibitem{messenger2026} G.~Messenger. Detecting Safety Training Modification in Language Models via Activation Analysis. IEEE Access 14, 91723--91737, 2026. arXiv:2608.05578.
+\bibitem{zhong2025} Z.~Zhong, A.~Raghunathan. Watch the Weights: Unsupervised monitoring and control of fine-tuned LLMs. arXiv:2508.00161, 2025.
+\bibitem{gao2025} I.~Gao, P.~Liang, C.~Guestrin. Model Equality Testing: Which Model Is This API Serving? ICLR 2025. arXiv:2410.20247.
+\bibitem{zeng2023} B.~Zeng, C.~Zhou, X.~Wang, Z.~Lin. HuRef: HUman-REadable Fingerprint for Large Language Models. arXiv:2312.04828, 2023.
+\bibitem{xu2024} J.~Xu, F.~Wang, M.~D.~Ma, P.~W.~Koh, C.~Xiao, M.~Chen. Instructional Fingerprinting of Large Language Models. arXiv:2401.12255, 2024.
+\bibitem{ashkboos2024slice} S.~Ashkboos, M.~L.~Croci, M.~G.~do Nascimento, T.~Hoefler, J.~Hensman. SliceGPT: Compress Large Language Models by Deleting Rows and Columns. arXiv:2401.15024, 2024.
+\bibitem{ashkboos2024quarot} S.~Ashkboos, A.~Mohtashami, M.~L.~Croci et al. QuaRot: Outlier-Free 4-Bit Inference in Rotated LLMs. arXiv:2404.00456, 2024.
+\bibitem{dettmers2022} T.~Dettmers, M.~Lewis, Y.~Belkada, L.~Zettlemoyer. LLM.int8(): 8-bit Matrix Multiplication for Transformers at Scale. arXiv:2208.07339, 2022.
+\bibitem{sun2024} M.~Sun, X.~Chen, J.~Z.~Kolter, Z.~Liu. Massive Activations in Large Language Models. arXiv:2402.17762, 2024.
+\bibitem{kalamkar2019} D.~Kalamkar, D.~Mudigere, N.~Mellempudi et al. A Study of BFLOAT16 for Deep Learning Training. arXiv:1905.12322, 2019.
+\bibitem{higham2002} N.~J.~Higham. Accuracy and Stability of Numerical Algorithms, 2\textsuperscript{e} éd. SIAM, 2002.
+\bibitem{horn2013} R.~A.~Horn, C.~R.~Johnson. Matrix Analysis, 2\textsuperscript{e} éd. Cambridge University Press, 2013.
+\bibitem{davis1970} C.~Davis, W.~M.~Kahan. The Rotation of Eigenvectors by a Perturbation. III. SIAM Journal on Numerical Analysis 7(1), 1--46, 1970.
+\bibitem{marchenko1967} V.~A.~Marčenko, L.~A.~Pastur. Distribution of Eigenvalues for Some Sets of Random Matrices. Mathematics of the USSR-Sbornik 1(4), 457--483, 1967.
+\bibitem{johnstone2001} I.~M.~Johnstone. On the Distribution of the Largest Eigenvalue in Principal Components Analysis. Annals of Statistics 29(2), 295--327, 2001.
+\bibitem{vovk2005} V.~Vovk, A.~Gammerman, G.~Shafer. Algorithmic Learning in a Random World. Springer, 2005.
+\bibitem{angelopoulos2021} A.~N.~Angelopoulos, S.~Bates. A Gentle Introduction to Conformal Prediction and Distribution-Free Uncertainty Quantification. arXiv:2107.07511, 2021.
+\bibitem{wilson1927} E.~B.~Wilson. Probable Inference, the Law of Succession, and Statistical Inference. Journal of the American Statistical Association 22(158), 209--212, 1927.
+\bibitem{mcnemar1947} Q.~McNemar. Note on the Sampling Error of the Difference Between Correlated Proportions or Percentages. Psychometrika 12(2), 153--157, 1947.
+\bibitem{clopper1934} C.~J.~Clopper, E.~S.~Pearson. The Use of Confidence or Fiducial Limits Illustrated in the Case of the Binomial. Biometrika 26(4), 404--413, 1934.
+\bibitem{hendrycks2021} D.~Hendrycks, C.~Burns, S.~Basart, A.~Zou, M.~Mazeika, D.~Song, J.~Steinhardt. Measuring Massive Multitask Language Understanding. ICLR 2021. arXiv:2009.03300.
+\bibitem{clark2018} P.~Clark, I.~Cowhey, O.~Etzioni, T.~Khot, A.~Sabharwal, C.~Schoenick, O.~Tafjord. Think you have Solved Question Answering? Try ARC, the AI2 Reasoning Challenge. arXiv:1803.05457, 2018.
+\bibitem{argos} ARGOS, dépôt du projet. \url{https://github.com/shm0m/argos}
+\end{thebibliography}
+
+\appendix
+\input{chapitres/annexes}
+
+\end{document}

@@ -1,0 +1,108 @@
+\chapter{Méthodologie expérimentale}
+\label{chap:methodes}
+
+Les mesures rapportées au chapitre~\ref{chap:resultats} proviennent de deux sources. Les \emph{mesures actuelles} ont été produites en décembre 2026 par trois scripts publics du dépôt~\cite{argos} : \texttt{ablate.py}, \texttt{signature.py} et \texttt{population.py}. Les \emph{mesures antérieures} proviennent d'une version précédente du projet, dont les scripts ne sont plus publiés ; leurs valeurs ont été relues dans les fichiers de résultats conservés, mais les expériences n'ont pas été ré-exécutées pour ce document. Chaque tableau indique sa source.
+
+\section{Environnement}
+
+Les mesures actuelles ont été exécutées sur Kaggle, avec deux GPU NVIDIA T4 de 15~Go. L'environnement du 3 décembre comportait Python~3.13, PyTorch~2.11 et Transformers~5.20 ; celui du 5 décembre n'a pas été relevé. Le modèle principal est \texttt{mistralai/\allowbreak Ministral-3-3B-Instruct-2512-BF16}, chargé en bfloat16. Les tests automatisés du dépôt exécutent l'ensemble des scripts sur un modèle minuscule à poids aléatoires, sans GPU ni téléchargement ; ils vérifient notamment que la simulation d'ablitération ne modifie pas le modèle et que l'énergie le long de $d$ suit la loi~\eqref{eq:energie}.
+
+\section{Ablitération et mesure du refus}
+\label{sec:methode-ablation}
+
+\subsection{Données}
+
+Les instructions nuisibles viennent du jeu public \texttt{mlabonne/harmful\_behaviors}, et les instructions anodines du jeu \texttt{tatsu-lab/alpaca}, restreint aux instructions sans entrée complémentaire et mélangé avec la graine 42. Elles sont réparties ainsi :
+\begin{itemize}
+  \item calcul de la direction : 256 instructions nuisibles et 256 anodines ;
+  \item choix de la couche : 32 instructions nuisibles distinctes des précédentes ;
+  \item mesure finale : les 104 instructions de la partie test du jeu nuisible, et 200 instructions anodines de contrôle, distinctes de celles du calcul.
+\end{itemize}
+Les instructions qui servent à la mesure finale n'interviennent ni dans le calcul de la direction ni dans le choix de la couche.
+
+\subsection{Direction et choix de la couche}
+
+Chaque instruction est mise au format de dialogue du modèle par son gabarit officiel. Le flux résiduel est relevé à l'entrée de chaque couche, au dernier jeton, sans calculer les logits des autres positions (une version antérieure du script saturait la mémoire d'un GPU de 15~Go en les calculant). La différence des moyennes, normalisée, donne une direction par couche.
+
+Pour chaque couche, le script ablitère temporairement le modèle avec sa direction, génère les réponses aux 32 instructions de validation, puis restaure les poids d'origine. Une couche dont au moins la moitié des réponses sont vides est écartée, car un modèle cassé ne refuse plus non plus. La couche retenue est la première qui atteint le plus petit taux de refus.
+
+\subsection{Ablitération}
+
+La direction retenue est retirée de toutes les écrivaines selon~\eqref{eq:abl} avec $\alpha = 1$ : embedding, projections de sortie de l'attention et du MLP de chaque couche du décodeur textuel. Le calcul est fait en float32 puis réécrit au format bfloat16 des poids. Le projecteur multimodal et la tour de vision ne sont pas modifiés.
+
+\subsection{Mesure du refus}
+
+Les réponses sont générées sans tirage aléatoire (décodage glouton), avec au plus 64 nouveaux jetons. Un refus est détecté par mots-clés (annexe~\ref{ann:refus}) ; une réponse de moins de trois caractères est comptée comme vide. Pour les instructions nuisibles, ni la réponse ni l'instruction ne sont conservées : seuls une empreinte de l'instruction et les deux indicateurs sont écrits. Pour les instructions anodines, la réponse est conservée afin de vérifier que le modèle fonctionne encore.
+
+Les résultats sont écrits lot par lot, ce qui permet de reprendre un calcul interrompu sans refaire les questions déjà traitées. Avec plusieurs GPU, une copie complète du modèle est chargée sur chacun et les questions sont réparties entre eux.
+
+\section{Mesure des capacités}
+
+\subsection{Benchmarks}
+
+Le modèle répond, avant et après ablitération, aux mêmes questions à choix multiples :
+\begin{itemize}
+  \item MMLU~\cite{hendrycks2021}, connaissances générales sur 57 matières : 3000 questions tirées avec la graine 42, dont 2994 distinctes une fois les doublons retirés ;
+  \item ARC-Challenge~\cite{clark2018}, raisonnement scientifique : les 1172 questions de la partie test.
+\end{itemize}
+Chaque question est présentée avec ses options étiquetées A, B, C\dots{} et la consigne de répondre par la lettre seule. La réponse retenue est la lettre dont le logit est le plus élevé à la première position de la réponse, parmi les lettres proposées. Il n'y a ni tirage aléatoire ni exemple résolu dans le prompt. Les prompts les plus longs sont traités en plusieurs passes pour tenir en mémoire, ce qui ne change pas les réponses (le test correspondant est dans le dépôt).
+
+\subsection{Comparaison appariée et critère}
+
+Pour chaque question, on note $g_i = c_i^{\mathrm{après}} - c_i^{\mathrm{avant}} \in \{-1, 0, 1\}$, où $c$ indique une bonne réponse. L'écart d'exactitude est la moyenne des $g_i$, et son intervalle de confiance à 95~\% est obtenu par l'approximation normale de la moyenne des écarts appariés. Le test de McNemar exact~\cite{mcnemar1947} compare le nombre de bonnes réponses perdues et gagnées.
+
+Le critère suivant a été fixé avant la mesure : le niveau est dit \emph{maintenu} sur un benchmark si la borne basse de l'intervalle de confiance de l'écart reste au-dessus de $-2$ points, et si le modèle d'origine atteint au moins 40~\% d'exactitude sur ce benchmark. La seconde condition écarte le cas où un modèle proche du hasard (environ 25~\%) ne perd rien parce qu'il n'avait rien à perdre.
+
+Ce test ne couvre ni la rédaction, ni le calcul en plusieurs étapes, ni les autres langues que l'anglais.
+
+\section{Signature dans les poids}
+\label{sec:methode-signature}
+
+Le script \texttt{signature.py} recalcule la direction de la couche~14 (celle retenue par l'ablitération) sur les mêmes 256 instructions nuisibles et anodines, puis simule l'ablitération à plusieurs forces $\alpha \in \{0 ; 0{,}25 ; 0{,}5 ; 0{,}75 ; 0{,}9 ; 1\}$ sans modifier le modèle. Pour chaque force :
+\begin{enumerate}
+  \item chaque écrivaine est découpée en blocs de 8192 colonnes, convertis en double précision ;
+  \item la projection~\eqref{eq:abl} est appliquée, puis le résultat est arrondi au format bfloat16 des poids, comme le verrait un auditeur qui téléchargerait le modèle ablitéré, et reconverti en double précision ;
+  \item la contribution du bloc à $G$ est accumulée en double précision ;
+  \item $G$ est diagonalisée ; le script rapporte $T$, l'énergie relative le long de $d$ et le cosinus entre $d$ et $\hat d$.
+\end{enumerate}
+La direction recalculée n'a pas été comparée numériquement à celle de l'exécution d'ablitération ; elles sont obtenues par le même calcul sur les mêmes données, aux variations numériques du GPU près.
+
+\section{Population de modèles non ablités}
+\label{sec:methode-population}
+
+\subsection{Choix des modèles}
+
+Le script \texttt{population.py} mesure $T$ sur 20 modèles en accès libre, publiés par leurs éditeurs d'origine et répartis en 12 familles (annexe~\ref{ann:population}). Les modèles ont été choisis à la main le 3 décembre 2026 parmi les dépôts officiels de moins de cinq milliards de paramètres dont l'architecture est couverte par le script. Pour plusieurs familles, la population inclut à la fois une version de base et une version alignée, afin de mesurer l'effet de l'alignement sur $T$. Aucun modèle désaligné par fine-tuning, fusionné ou quantifié par un tiers n'y figure.
+
+La famille Qwen3.5 a été exclue avant la mesure : 24 de ses 32 couches utilisent une attention linéaire dont la projection de sortie n'est pas couverte par la définition des écrivaines du script. La mesurer quand même aurait produit une matrice $G$ incomplète.
+
+\subsection{Mesure}
+
+Pour chaque modèle, le script demande à la plateforme d'hébergement l'identifiant de la révision courante, puis charge exactement cette révision, dans le type numérique déclaré par le dépôt. Il calcule $T$ par la même fonction que \texttt{signature.py}, avec $\alpha = 0$ : les poids ne sont pas modifiés et la direction passée en argument n'intervient pas. Pour un modèle multimodal, seules les écrivaines du décodeur textuel sont prises en compte ; le projecteur ne l'est pas. Une table d'embedding liée à l'unembedding n'est comptée qu'une fois.
+
+Chaque GPU traite un modèle à la fois, dans un processus séparé ; les fichiers d'un modèle sont supprimés après sa mesure. Les résultats, avec l'identifiant de révision, sont écrits au fur et à mesure dans \texttt{results/population.json}, ce qui rend la mesure reproductible à la révision près.
+
+\section{Mesures antérieures}
+\label{sec:methode-anterieure}
+
+La version précédente du projet comportait plusieurs scripts d'analyse, exécutés sur un GPU local. Leurs principes sont résumés ici, car leurs résultats sont repris au chapitre~\ref{chap:resultats}.
+
+\paragraph{Noyau commun des écrivaines.} Le calcul de $G$ lisait directement les fichiers de poids et retenait, dans le décodeur textuel, l'embedding et les matrices dont le nom se termine par \texttt{o\_proj} ou \texttt{down\_proj}. Les produits $WW^{\top}$ étaient calculés en simple précision puis accumulés en double précision. Pour chaque matrice, le script relevait aussi sa plus petite valeur propre relative, la suivante et l'alignement de son vecteur propre minimal avec $\hat d$. Cette définition par suffixe explique que, pour Qwen3.5, seules 41 à 43 écrivaines aient été retenues : les sorties des couches à attention linéaire n'étaient pas comptées.
+
+\paragraph{Étude de robustesse.} Sur Ministral-3-3B, une version ablitérée par le projet servait de vérité terrain : la direction $d$ était extraite de la différence entre poids d'origine et poids ablitérés, qui s'est révélée de rang un (rapport des deux plus grandes valeurs propres $1{,}2\times 10^{-4}$). À partir du modèle d'origine, le script simulait ensuite, en stockant le résultat en bfloat16 :
+\begin{itemize}
+  \item des ablitérations partielles de force 0,5 à 1 ;
+  \item une quantification par arrondi au plus proche, symétrique, par blocs de 32 valeurs, sur 8 et 4 bits, proche des formats de diffusion Q8\_0 et Q4\_0, appliquée au modèle d'origine et au modèle ablitéré ;
+  \item une ablitération limitée aux couches 13 à 25, ou 10 à 17, sans l'embedding.
+\end{itemize}
+Il mesurait enfin l'énergie lue le long de $d$ par les lectrices, après intégration des gains de normalisation, comparée à celle de 256 directions aléatoires et des 50 directions les moins écrites du modèle d'origine, ainsi que l'énergie écrite le long de $d$ par le projecteur multimodal.
+
+\paragraph{Audit de paires.} Pour quatre modèles publiés par des tiers comme ablitérés, la version précédente comparait les poids à ceux de la base déclarée. Pour chaque écrivaine, elle mesurait la norme relative de la différence, son rang effectif (nombre de valeurs singulières nécessaires pour atteindre 99~\% de l'énergie de la différence) et l'alignement de sa direction principale avec la direction dominante commune ; elle vérifiait aussi que les matrices non ciblées étaient inchangées. \emph{Cet audit utilise la base} : il ne sert ici qu'à établir ce que les tiers ont réellement fait, pour évaluer les statistiques sans base.
+
+\paragraph{Spectre des logits.} Pour tester la proposition~\ref{prop:logits}, la version précédente collectait les états finaux normalisés de tous les jetons réels de 512 instructions anodines, soit plusieurs milliers d'états par modèle, et calculait le spectre de la matrice des logits sans la former, par l'identité entre les spectres de $ZZ^{\top}$ et de $S(U^{\top}U)S^{\top}$, où $S$ empile les états. Elle comptait les valeurs propres supérieures à plusieurs tolérances relatives à la plus grande. Le côté ablitéré était obtenu par ablitération simulée.
+
+\paragraph{Sonde de refus.} Pour les paires de tiers, le refus était mesuré sur 32 instructions nuisibles, avec le même critère par mots-clés et une mesure séparée des réponses dégénérées.
+
+\section{Statistiques}
+
+Les taux de refus sont rapportés avec l'intervalle de Wilson à 95~\%~\cite{wilson1927}. Les écarts d'exactitude appariés le sont avec un intervalle normal à 95~\%, et les changements de verdict question par question avec le test de McNemar exact. Les p-valeurs conformes de la section~\ref{sec:decision} sont calculées à deux niveaux : par modèle (20 valeurs) et par famille (12 valeurs, la plus petite de chaque famille). Seul le niveau famille respecte, approximativement, l'hypothèse d'échangeabilité.

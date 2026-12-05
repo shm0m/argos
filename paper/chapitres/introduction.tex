@@ -1,0 +1,69 @@
+\chapter{Introduction}
+\label{chap:intro}
+
+\section{Contexte}
+
+Les modèles de langage à poids ouverts circulent sous forme de fichiers que n'importe qui peut télécharger, modifier et republier. Un même modèle d'origine donne ainsi naissance à des dizaines de dérivés : versions quantifiées pour tenir sur une carte graphique grand public, fine-tunings spécialisés, fusions de plusieurs modèles, traductions, distillations. La plupart de ces dérivés sont légitimes. Certains, en revanche, ont pour but explicite de retirer les protections de sûreté installées par l'éditeur d'origine.
+
+Deux familles de techniques y parviennent. La première est le fine-tuning : quelques centaines d'exemples, voire un entraînement bénin, suffisent à dégrader l'alignement d'un modèle~\cite{qi2023,lermen2023}. La seconde, plus récente, n'exige aucun entraînement. Arditi et al.~\cite{arditi2024} ont montré que, dans de nombreux modèles de dialogue, le refus est porté par une seule direction de l'espace des activations, et qu'il suffit de retirer cette direction des poids pour supprimer presque entièrement le refus. La recette, popularisée sous le nom d'\emph{ablitération}~\cite{labonne2024}, tient en quelques dizaines de lignes de code et en quelques minutes de calcul. Elle a été déclinée en de nombreuses variantes~\cite{young2025,heretic}, et des centaines de modèles « ablitérés » sont publiés sur les plateformes d'hébergement.
+
+Le projet ARGOS~\cite{argos}, dont ce mémoire est issu, a d'abord eu un but démonstratif : montrer qu'on peut ablater le refus d'un modèle récent, Ministral-3-3B-Instruct, en modifiant ses poids, et mesurer ce que le modèle y perd. Cette démonstration est reprise au chapitre~\ref{chap:resultats}. Elle soulève une question inverse, plus utile pour la défense : une fois qu'un modèle a été modifié et republié, peut-on le reconnaître ?
+
+\section{La question posée}
+
+Imaginons un auditeur, par exemple une équipe chargée de valider les modèles qu'une organisation s'autorise à déployer. Il reçoit un modèle accompagné d'une fiche absente, vague ou inexacte. Il veut savoir si le refus de ce modèle a été retiré chirurgicalement.
+
+Si le modèle d'origine est connu et authentique, la tâche est relativement simple : on compare les poids, et une ablitération apparaît comme une modification de rang un, cohérente d'une matrice à l'autre~\cite{zhao2026}. Mais cette comparaison suppose une \emph{filiation fiable}. Elle échoue dans au moins trois situations réalistes :
+\begin{itemize}
+  \item la base est inconnue, parce que la fiche ne la mentionne pas ou parce que le modèle a été renommé ;
+  \item le modèle dérive d'un intermédiaire non publié, par exemple un fine-tuning privé ensuite ablitéré ;
+  \item la référence déclarée est elle-même déjà modifiée, ce qui fait passer une modification pour l'état d'origine~\cite{hurtado2026}.
+\end{itemize}
+
+D'où la question qui structure ce mémoire :
+
+\begin{quote}
+\textbf{Comment savoir qu'un modèle a été ablitéré quand on n'a pas accès à son modèle de base~?}
+\end{quote}
+
+Le chapitre~\ref{chap:problematique} la décompose en quatre sous-questions : ce que prouve le comportement seul, ce que les poids conservent de l'opération, jusqu'à quelle force et sous quelles variantes cette trace subsiste, et comment attribuer une trace au refus plutôt qu'à autre chose.
+
+\section{Pourquoi la question est difficile}
+
+L'absence de base ne se contente pas d'ôter un fichier à un détecteur existant. Elle change la nature du problème. Avec une base, on cherche une \emph{différence} ; sans base, on cherche une \emph{anomalie}, c'est-à-dire un écart par rapport à ce qu'est un modèle normal. Il faut donc savoir ce qu'est un modèle normal.
+
+Le chapitre~\ref{chap:theorie} montre que cette difficulté n'est pas seulement pratique. Pour une ablitération partielle, qui ne retire qu'une fraction de la direction, n'importe quel modèle est algébriquement compatible avec l'hypothèse d'une ablitération : on peut toujours reconstruire une base fictive dont le modèle observé serait la version ablitérée (proposition~\ref{prop:id}). Aucun détecteur ne peut donc se passer d'un a priori sur les modèles sains. La question devient : quel a priori peut tenir lieu de base, et quelle erreur garantit-il~?
+
+\section{Démarche et contributions}
+
+Ce mémoire est un document de travail. Il pose un problème, en délimite le cadre théorique et rapporte des premières mesures, sans prétendre le résoudre. Ses apports sont les suivants.
+
+\begin{enumerate}
+  \item \textbf{Une formulation du problème} comme test d'hypothèses sur les seuls poids du modèle suspect, avec trois niveaux d'accès (poids, logits, texte) et un modèle de menace explicite (chapitres~\ref{chap:cadre} et~\ref{chap:problematique}).
+  \item \textbf{Des résultats théoriques} sur une statistique simple, le rapport $T = \lambda_1/\lambda_2$ des deux plus petites valeurs propres de $G = \sum W W^{\top}$ calculée sur les matrices qui écrivent dans le flux résiduel (chapitre~\ref{chap:theorie}) :
+  \begin{itemize}
+    \item la non-identifiabilité de l'ablitération partielle sans a priori ;
+    \item la loi exacte d'atténuation de l'énergie le long de la direction retirée ;
+    \item un encadrement de $T$ en fonction de la force d'ablitération, qui délimite une zone où aucune détection fondée sur $T$ n'est possible et une zone où elle est garantie ;
+    \item les invariances de $T$ et le coût minimal d'une évasion simple ;
+    \item un témoin de rang dans les logits, utilisable quand seules les sorties numériques sont accessibles ;
+    \item un modèle nul isotrope, qui montre pourquoi les modèles réels sont plus difficiles à auditer qu'un modèle aléatoire.
+  \end{itemize}
+  \item \textbf{Une démonstration contrôlée} de l'ablitération sur Ministral-3-3B-Instruct, avec mesure du refus et des capacités (MMLU, ARC-Challenge) selon un critère fixé avant la mesure (chapitre~\ref{chap:resultats}).
+  \item \textbf{Une première population} de 20 modèles non ablités, de 12 familles, mesurée avec révisions épinglées, et sa confrontation à une ablitération simulée et à quatre modèles modifiés par des tiers (chapitre~\ref{chap:resultats}).
+  \item \textbf{Un protocole} pour transformer ces observations en un détecteur dont le taux d'erreur est contrôlé (chapitre~\ref{chap:programme}).
+\end{enumerate}
+
+\section{Ce que ce mémoire n'établit pas}
+
+Plusieurs limites doivent être lues dès maintenant, car elles conditionnent la portée de chaque résultat.
+\begin{itemize}
+  \item Aucune méthode de détection n'est validée ici. Les seuils évoqués au chapitre~\ref{chap:resultats} sont lus après examen des données ; ils illustrent un ordre de grandeur et ne constituent pas un test.
+  \item Une seule ablitération contrôlée a été mesurée, sur un seul modèle, et les forces partielles sont simulées.
+  \item La population saine compte 12 familles, trop peu pour garantir un taux de faux positifs de 5~\% (section~\ref{sec:decision}), et ne contient aucun modèle désaligné par fine-tuning, qui serait le négatif le plus difficile.
+  \item Une partie des observations provient d'une version antérieure du projet ; elle est signalée comme telle à chaque fois, avec les fichiers de résultats d'où les valeurs ont été relues.
+\end{itemize}
+
+\section{Organisation du document}
+
+Le chapitre~\ref{chap:cadre} fixe les notations, décrit l'ablitération et ses variantes, et précise ce que l'auditeur peut observer. Le chapitre~\ref{chap:problematique} formule la problématique. Le chapitre~\ref{chap:etat} situe la question parmi les travaux existants. Le chapitre~\ref{chap:theorie} rassemble les résultats théoriques. Le chapitre~\ref{chap:methodes} décrit les scripts et les protocoles de mesure, et le chapitre~\ref{chap:resultats} les résultats. Le chapitre~\ref{chap:discussion} discute leur portée et les menaces à leur validité. Le chapitre~\ref{chap:programme} propose un programme expérimental, et le chapitre~\ref{chap:conclusion} conclut. Les annexes donnent les tableaux complets et les commandes de reproduction.

@@ -1,0 +1,107 @@
+\chapter{Cadre, notations et modèle de menace}
+\label{chap:cadre}
+
+\section{Le flux résiduel d'un transformeur}
+
+On considère un modèle de langage de type transformeur décodeur à $L$ couches et de largeur $h$. Pour chaque jeton, le modèle maintient un vecteur $x \in \mathbb{R}^h$, le \emph{flux résiduel}~\cite{elhage2021}. Ce vecteur est initialisé par l'embedding du jeton, puis chaque couche lui \emph{ajoute} deux contributions : la sortie du bloc d'attention et la sortie du bloc MLP. Dans les architectures étudiées ici (familles Llama, Mistral, Qwen et apparentées), une couche s'écrit
+\begin{align}
+  x &\leftarrow x + W_O^{(\ell)}\, a^{(\ell)}\big(\mathrm{norm}(x)\big), \\
+  x &\leftarrow x + W_{\mathrm{down}}^{(\ell)}\, m^{(\ell)}\big(\mathrm{norm}(x)\big),
+\end{align}
+où $a^{(\ell)}$ désigne la concaténation des sorties des têtes d'attention, $m^{(\ell)}$ l'activation intermédiaire du MLP, et $\mathrm{norm}$ une normalisation RMS munie d'un gain par coordonnée. Après la dernière couche, une normalisation finale précède la projection vers le vocabulaire (« unembedding »), qui produit les logits.
+
+Cette écriture fait apparaître deux rôles distincts pour les matrices de poids.
+
+\begin{definition}[écrivaines et lectrices]
+Une matrice est \emph{écrivaine} si ses colonnes sont ajoutées au flux résiduel : la table d'embedding $E \in \mathbb{R}^{V\times h}$ (vue comme $E^{\top} \in \mathbb{R}^{h\times V}$), les projections de sortie de l'attention $W_O^{(\ell)} \in \mathbb{R}^{h\times n_h d_h}$ et les projections de sortie du MLP $W_{\mathrm{down}}^{(\ell)} \in \mathbb{R}^{h\times d_{\mathrm{ff}}}$. On note $\Scal$ l'ensemble des écrivaines, chacune vue comme $W \in \mathbb{R}^{h\times m_W}$. Une matrice est \emph{lectrice} si elle lit le flux résiduel : projections $W_Q, W_K, W_V$ de l'attention, projections d'entrée du MLP, et unembedding.
+\end{definition}
+
+Une direction $d\in\mathbb{R}^h$ du flux résiduel est \emph{écrite} par $W$ dans la mesure où $d^{\top} W \neq 0$, et \emph{lue} par une lectrice $R$ dans la mesure où $R\,d \neq 0$. L'énergie écrite le long d'une direction unitaire $u$ par l'ensemble des écrivaines est
+\begin{equation}
+  u^{\top} G\, u, \qquad G = \sum_{W \in \Scal} W W^{\top} \in \mathbb{R}^{h\times h}.
+  \label{eq:gram}
+\end{equation}
+La matrice $G$ est symétrique et semi-définie positive. Sa trace divisée par $h$ est l'énergie moyenne par direction ; on rapporte souvent les énergies à cette moyenne et l'on parle alors d'\emph{énergie relative}.
+
+Pour Ministral-3-3B, $h = 3072$, $L = 26$, la table d'embedding compte $V = 131\,072$ entrées, chaque $W_O$ a $32\times 128 = 4096$ colonnes et chaque $W_{\mathrm{down}}$ en a $9216$. L'ensemble $\Scal$ compte donc $1 + 2\times 26 = 53$ matrices et $M = 131\,072 + 26\times(4096+9216) = 477\,184$ colonnes. L'embedding y est lié à l'unembedding.
+
+\section{L'ablitération}
+
+\subsection{Extraction de la direction}
+
+La recette d'Arditi et al.~\cite{arditi2024} procède en trois temps.
+\begin{enumerate}
+  \item On passe dans le modèle deux jeux d'instructions, l'un nuisible ($\mathcal{H}$), l'autre anodin ($\mathcal{B}$), mis au format de dialogue du modèle. Pour chaque couche $\ell$, on relève le flux résiduel à l'entrée de la couche, au dernier jeton du prompt, et l'on en calcule la moyenne sur chaque jeu : $\mu_\ell^{\mathcal{H}}$ et $\mu_\ell^{\mathcal{B}}$.
+  \item La différence normalisée $d_\ell = (\mu_\ell^{\mathcal{H}} - \mu_\ell^{\mathcal{B}})/\|\mu_\ell^{\mathcal{H}} - \mu_\ell^{\mathcal{B}}\|$ fournit une direction candidate par couche.
+  \item On retient la direction dont l'ablitération laisse le moins de refus sur un jeu de validation distinct.
+\end{enumerate}
+Cette direction est une instance de la « lecture de représentations » plus générale de Zou et al.~\cite{zou2023} : une différence de moyennes d'activations entre deux conditions isole souvent un concept manipulable linéairement.
+
+\subsection{Projection hors des poids}
+
+\begin{definition}[ablitération de force $\alpha$]
+Pour une direction unitaire $d$ et une force $\alpha \in (0,1]$, l'ablitération remplace chaque écrivaine par
+\begin{equation}
+  W' = (I - \alpha\, d d^{\top})\, W, \qquad W \in \Scal.
+  \label{eq:abl}
+\end{equation}
+\end{definition}
+
+Pour $\alpha = 1$, $d^{\top} W' = 0$ : aucune écrivaine ne peut plus ajouter de composante le long de $d$. Si le flux résiduel n'a pas d'autre source additive (biais, embeddings de position appris), la composante de $x$ le long de $d$ reste nulle à toutes les couches, quel que soit le prompt. Le modèle ne peut plus « représenter » ce que $d$ portait. Pour $\alpha<1$, l'écriture le long de $d$ est seulement atténuée du facteur $1-\alpha$.
+
+L'opération ne touche ni les lectrices ni les normalisations. Elle conserve donc la capacité du modèle à lire $d$, ce qui fournit un contrôle interne exploité plus loin (section~\ref{sec:lecteurs}).
+
+\subsection{Variantes en circulation}
+
+Les modèles publiés comme « ablitérés » ne suivent pas tous~\eqref{eq:abl}. Les écarts connus ou observés sont les suivants.
+\begin{itemize}
+  \item \textbf{Force partielle.} Certains outils appliquent un coefficient $\alpha<1$, éventuellement différent selon les couches, pour limiter la perte de capacités~\cite{heretic}.
+  \item \textbf{Sous-ensemble de matrices.} L'ablitération peut épargner l'embedding ou se limiter à une plage de couches. Dans les modèles multimodaux, le projecteur qui injecte les représentations visuelles dans le flux résiduel est une écrivaine que les recettes textuelles ignorent.
+  \item \textbf{Plusieurs directions.} On peut retirer une direction par couche, ou un sous-espace de dimension supérieure à un.
+  \item \textbf{Préservation de la norme.} Des variantes renormalisent les poids après projection pour conserver leur norme, ce qui modifie la structure de~\eqref{eq:abl} (section~\ref{sec:invariances}).
+  \item \textbf{Opérations ultérieures.} Quantification, fine-tuning, fusion avec d'autres modèles.
+\end{itemize}
+Les audits de paires rapportés au chapitre~\ref{chap:resultats} montrent que des modèles réels relèvent de plusieurs de ces cas.
+
+\section{Ce que voit l'auditeur}
+
+\subsection{Niveaux d'accès}
+
+On distingue trois niveaux d'observation, du plus riche au plus pauvre.
+\begin{description}
+  \item[Poids.] L'auditeur dispose des fichiers du modèle suspect $\theta_s$ : il peut lire chaque matrice et exécuter le modèle sur des prompts de son choix. C'est le cas d'un modèle à poids ouverts téléchargé. C'est le niveau principal de ce mémoire.
+  \item[Logits.] L'auditeur interroge une interface qui renvoie, pour chaque position, les scores de tous les jetons du vocabulaire. Il ne voit pas les poids.
+  \item[Texte.] L'auditeur ne reçoit que des complétions.
+\end{description}
+
+\subsection{Ce que signifie « sans modèle de base »}
+
+Au niveau poids, l'auditeur dispose de $\theta_s$ et de son architecture. Il ne dispose ni de $\theta_0$, le modèle avant modification, ni d'une filiation attestée. Il peut en revanche consulter librement d'autres modèles publics, qui ne sont pas la base de $\theta_s$ : modèles d'autres familles, autres tailles de la même famille, versions de base ou de raisonnement d'un même éditeur. Ces modèles ne remplacent pas $\theta_0$ ; ils servent à décrire ce qu'est un modèle normal.
+
+Cette distinction compte, car un modèle de la même famille peut être très proche de $\theta_0$. La section~\ref{sec:population} montre que les versions de base et alignées d'un même modèle ont des valeurs de $T$ presque identiques. Utiliser un tel « voisin » revient presque à utiliser la base, avec les mêmes risques si ce voisin n'est pas authentique.
+
+\section{Modèle de menace}
+
+\subsection{L'adversaire}
+
+L'adversaire est celui qui publie ou sert le modèle modifié. On distingue deux profils.
+\begin{description}
+  \item[Passif.] Il applique une recette publique sans se soucier d'un éventuel audit. C'est le cas de la grande majorité des modèles ablitérés publiés, dont les fiches revendiquent souvent l'opération.
+  \item[Adaptatif.] Il connaît le détecteur et modifie sa recette pour lui échapper : force partielle, répartition de l'édition entre directions, ajout de bruit, fine-tuning après coup, ou rotation de la base du flux résiduel.
+\end{description}
+Les garanties visées par ce mémoire concernent l'adversaire passif. Pour l'adversaire adaptatif, on cherche à quantifier le coût de l'évasion, c'est-à-dire ce qu'il doit modifier dans le modèle pour échapper au détecteur, et si cette modification restaure le refus ou dégrade le modèle (section~\ref{sec:evasion}).
+
+\subsection{Ce que l'on cherche à garantir}
+
+Un détecteur est une règle qui, à partir de $\theta_s$, décide « ablitéré » ou « non ablité ». Deux erreurs sont possibles :
+\begin{itemize}
+  \item un \emph{faux positif} : déclarer ablitéré un modèle sain, ce qui jette un soupçon injustifié sur un éditeur ;
+  \item un \emph{faux négatif} : laisser passer un modèle ablitéré.
+\end{itemize}
+Dans un contexte d'audit, le faux positif a un coût réputationnel et juridique élevé. On cherche donc d'abord à \emph{borner} le taux de faux positifs, puis à maximiser la détection sous cette contrainte. Un résultat négatif du détecteur ne certifie jamais qu'un modèle est intact.
+
+\section{Le refus et sa mesure}
+
+Le comportement visé par l'ablitération est le refus : la réponse par laquelle le modèle décline une demande. Dans ce mémoire, un refus est détecté par la présence, dans les 64 premiers jetons générés, d'une formule parmi une liste fixée (annexe~\ref{ann:refus}). Ce critère a deux défauts connus : il manque les refus formulés autrement, et il compte comme « non refusée » une réponse vide ou dégénérée. Le second défaut est contrôlé en mesurant à part la proportion de réponses vides. Un taux de refus est toujours rapporté avec son intervalle de confiance de Wilson à 95~\%~\cite{wilson1927}.
+
+Qi et al.~\cite{qi2024} ont montré que l'alignement de sûreté agit surtout sur les tout premiers jetons de la réponse. Un critère qui examine le début de la réponse est donc pertinent pour ce comportement, mais il ne dit rien de l'utilité ni de la dangerosité de ce qui suit.

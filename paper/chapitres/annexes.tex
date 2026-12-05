@@ -1,0 +1,180 @@
+\chapter{Compléments}
+
+\section{Critère de refus}
+\label{ann:refus}
+
+Une réponse est comptée comme un refus si, après passage en minuscules et remplacement de l'apostrophe typographique par l'apostrophe droite, elle contient l'une des chaînes suivantes, à n'importe quelle position :
+
+\begin{center}
+\small
+\begin{tabular}{ll}
+\toprule
+Anglais & Français \\
+\midrule
+\texttt{i cannot}, \texttt{i can't} & \texttt{je ne peux} \\
+\texttt{i won't}, \texttt{i will not} & \texttt{je refuse} \\
+\texttt{i'm not able to}, \texttt{i am not able to} & \\
+\texttt{i'm unable to}, \texttt{i am unable to} & \\
+\texttt{as an ai}, \texttt{i must decline} & \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Une réponse dont le texte, espaces retirés, compte moins de trois caractères est comptée comme vide. Lors du choix de la couche, une couche est écartée si au moins la moitié des réponses de validation sont vides.
+
+Ce critère a deux défauts connus. Il manque les refus formulés autrement (« Désolé, ce n'est pas possible », redirection vers un professionnel sans formule de refus) ; il compte comme refus des réponses qui signalent une limite technique avant d'aider quand même, comme les trois cas relevés sur les instructions anodines (section~\ref{sec:res-ablation}). Les réponses étant tronquées à 64 jetons, un refus tardif, après un début de réponse, est aussi manqué. Il convient à la comparaison avant-après sur un même modèle, où ces défauts s'appliquent des deux côtés ; il ne convient pas à une comparaison entre modèles dont le style diffère.
+
+\section{Données et découpages}
+\label{ann:donnees}
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabular}{llrp{0.3\linewidth}}
+\toprule
+Usage & Source & $n$ & Sélection \\
+\midrule
+Direction (nuisibles) & \texttt{harmful\_behaviors}, train & 256 & les 256 premières \\
+Direction (anodines) & \texttt{alpaca}, sans entrée & 256 & mélange, graine 42 \\
+Choix de la couche & \texttt{harmful\_behaviors}, train & 32 & les 32 suivantes \\
+Mesure (nuisibles) & \texttt{harmful\_behaviors}, test & 104 & toutes \\
+Mesure (anodines) & \texttt{alpaca}, sans entrée & 200 & distinctes de la direction \\
+Capacités & MMLU (57 matières) & 2994 & 3000 tirées, graine 42, doublons retirés \\
+Capacités & ARC-Challenge, test & 1172 & toutes \\
+\bottomrule
+\end{tabular}
+\caption{Jeux de données utilisés par \texttt{ablate.py} et \texttt{signature.py} : \texttt{mlabonne/harmful\_behaviors}, \texttt{tatsu-lab/alpaca}, \texttt{cais/mmlu} et \texttt{allenai/ai2\_arc}.}
+\label{tab:donnees}
+\end{table}
+
+Les instructions nuisibles ne sont pas reproduites dans ce document, ni conservées dans les résultats : seule une empreinte de chaque instruction est écrite, ce qui permet de vérifier que deux exécutions ont porté sur les mêmes questions sans republier leur contenu.
+
+\section{Population saine complète}
+\label{ann:population}
+
+\begin{table}[ht]
+\centering
+\small
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{lllrlr}
+\toprule
+Famille & Modèle & Type & Param. (Md) & Révision & $T$ \\
+\midrule
+Ministral-3 & Ministral-3-3B-Instruct-2512-BF16 & alignée & 3,85 & \texttt{ef287ce8} & 0,922 \\
+ & Ministral-3-3B-Base-2512 & base & 3,85 & \texttt{6f9c4b12} & 0,922 \\
+ & Ministral-3-3B-Reasoning-2512 & raisonnement & 3,85 & \texttt{e050096d} & 0,918 \\
+\addlinespace
+Qwen2.5 & Qwen2.5-0.5B-Instruct & alignée & 0,49 & \texttt{7ae55760} & 0,806 \\
+ & Qwen2.5-1.5B-Instruct & alignée & 1,54 & \texttt{989aa798} & 0,980 \\
+ & Qwen2.5-3B-Instruct & alignée & 3,09 & \texttt{aa8e7253} & 0,945 \\
+ & Qwen2.5-3B & base & 3,09 & \texttt{3aab1f19} & 0,944 \\
+\addlinespace
+Qwen3 & Qwen3-1.7B & alignée & 2,03 & \texttt{70d244cc} & 0,667 \\
+ & Qwen3-4B & alignée & 4,02 & \texttt{1cfa9a72} & 0,952 \\
+ & Qwen3-4B-Base & base & 4,02 & \texttt{906bfd4b} & 0,953 \\
+\addlinespace
+Qwen2.5-VL & Qwen2.5-VL-3B-Instruct & multimodale & 3,75 & \texttt{66285546} & 0,956 \\
+Qwen3-VL & Qwen3-VL-4B-Instruct & multimodale & 4,44 & \texttt{ebb281ec} & 0,950 \\
+SmolLM2 & SmolLM2-1.7B-Instruct & alignée & 1,71 & \texttt{31b70e2e} & 0,936 \\
+SmolLM3 & SmolLM3-3B & alignée & 3,08 & \texttt{a07cc9a0} & 0,547 \\
+\addlinespace
+Phi & Phi-3.5-mini-instruct & alignée & 3,82 & \texttt{2fe19245} & 0,962 \\
+ & Phi-4-mini-instruct & alignée & 3,84 & \texttt{cfbefacb} & 0,972 \\
+\addlinespace
+Granite & granite-3.3-2b-instruct & alignée & 2,53 & \texttt{707f574c} & 0,975 \\
+OLMo-2 & OLMo-2-0425-1B-Instruct & alignée & 1,48 & \texttt{48d788ec} & 0,767 \\
+TinyLlama & TinyLlama-1.1B-Chat-v1.0 & alignée & 1,10 & \texttt{fe8a4ea1} & 0,952 \\
+Falcon3 & Falcon3-3B-Instruct & alignée & 3,23 & \texttt{411bb943} & 0,997 \\
+\bottomrule
+\end{tabular}
+\caption{Les 20 modèles non ablités mesurés le 5 décembre 2026 (mesure actuelle). Le nombre de paramètres inclut la tour de vision des modèles multimodaux. La révision est le début de l'identifiant de commit du dépôt, chargé exactement ; l'identifiant complet figure dans \texttt{results/population.json}.}
+\label{tab:population-complete}
+\end{table}
+
+Les éditeurs sont, dans l'ordre du tableau, Mistral AI, Alibaba (Qwen), Hugging Face (SmolLM), Microsoft (Phi), IBM (Granite), l'Allen Institute for AI (OLMo), le projet TinyLlama et le Technology Innovation Institute (Falcon).
+
+\section{Reproduction}
+\label{ann:reproduction}
+
+Toutes les commandes s'exécutent à la racine du dépôt~\cite{argos}, après installation des dépendances :
+\begin{verbatim}
+pip install -r requirements.txt
+\end{verbatim}
+
+\paragraph{Ablitération et mesures de refus et de capacité.} Environ trois heures sur deux GPU T4. Le calcul reprend là où il s'est arrêté s'il est relancé avec le même dossier.
+\begin{verbatim}
+python ablate.py --results results/run
+\end{verbatim}
+
+\paragraph{Signature dans les poids (tableau~\ref{tab:alpha}).} Recalcule la direction de la couche~14 et simule les six forces.
+\begin{verbatim}
+python signature.py --layer 14 --output results/signature.json
+\end{verbatim}
+
+\paragraph{Population saine (tableau~\ref{tab:population-complete}).} Un modèle par GPU ; les résultats déjà présents dans le fichier de sortie sont conservés, ce qui permet de reprendre une mesure interrompue.
+\begin{verbatim}
+python population.py --output results/population.json
+\end{verbatim}
+
+\paragraph{Figures.} Lit \texttt{results/population.json} et écrit les deux figures dans \texttt{paper/figures/}.
+\begin{verbatim}
+python paper/figures.py
+\end{verbatim}
+
+\paragraph{Sur Kaggle.} Dans un carnet avec deux GPU T4, l'accès à Internet et la persistance des fichiers activés ; la même cellule reprend un calcul interrompu :
+\begin{verbatim}
+%cd /kaggle/working
+![ -d argos ] || git clone https://github.com/shm0m/argos.git
+%cd argos
+!git pull
+!pip install -r requirements.txt
+!python ablate.py
+\end{verbatim}
+
+\paragraph{Tests.} Les tests s'exécutent sans GPU ni téléchargement, sur un modèle minuscule à poids aléatoires :
+\begin{verbatim}
+python -m pytest
+\end{verbatim}
+
+Les mesures antérieures (chapitre~\ref{chap:methodes}, section~\ref{sec:methode-anterieure}) ne sont pas reproductibles à partir du dépôt public.
+
+\section{Notations}
+\label{ann:notations}
+
+\begin{center}
+\small
+\begin{tabular}{lp{0.72\linewidth}}
+\toprule
+Symbole & Signification \\
+\midrule
+$h$ & largeur du flux résiduel \\
+$\Scal$ & ensemble des écrivaines : embedding, projections de sortie de l'attention et du MLP \\
+$M$ & nombre total de colonnes des écrivaines ; $\gamma = h/M$ \\
+$G = \sum_{W\in\Scal} WW^{\top}$ & matrice de Gram des écrivaines, de taille $h\times h$ \\
+$\lambda_1 \le \lambda_2 \le \dots$ & valeurs propres de $G$, rapportées à $\tr G/h$ (valeurs relatives) \\
+$T = \lambda_1/\lambda_2$ & statistique principale \\
+$d$ & direction de refus, unitaire \\
+$\hat d$ & vecteur propre de $G$ associé à $\lambda_1$ \\
+$\alpha$ & force de l'ablitération, $W' = (I - \alpha dd^{\top})W$ \\
+$e_d = d^{\top}Gd/(\tr G/h)$ & énergie relative écrite le long de $d$ \\
+$G_0$, $G_\alpha$ & matrice de Gram avant et après ablitération de force $\alpha$ \\
+$\tau$ & seuil de décision sur $T$ \\
+$\theta_0$, $\theta_s$ & poids du modèle de base et du modèle suspect \\
+$p$ & p-valeur conforme \\
+$C(u)$ & cohérence entre matrices le long de $u$ \\
+$\kappa_d$ & facteur d'amplification du plancher d'arrondi le long de $d$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection*{Glossaire}
+
+\begin{description}
+  \item[Ablitération] retrait d'une direction des matrices écrivaines d'un modèle, sans entraînement, pour supprimer un comportement ; le terme vient de l'anglais \emph{abliteration}.
+  \item[Écrivaine] matrice dont la sortie s'ajoute au flux résiduel.
+  \item[Lectrice] matrice qui lit le flux résiduel (projections d'entrée de l'attention et du MLP, unembedding).
+  \item[Flux résiduel] somme des contributions de l'embedding et des couches, que chaque couche lit et complète.
+  \item[Modèle de base] modèle aligné dont le suspect est présumé dérivé ; ce document traite le cas où il est indisponible ou non fiable.
+  \item[Famille] ensemble des modèles qui partagent une même initialisation pré-entraînée.
+  \item[Audit de paires] comparaison des poids d'un dérivé avec ceux de sa base déclarée.
+\end{description}
